@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '4e9a10099b';</script>
+<script>window.TAS3D_BUILD = '938d76353f';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -97,8 +97,10 @@ h1{margin-top:10px;font-size:clamp(56px,17vw,112px);line-height:.9;letter-spacin
 .mine li small.ok{color:var(--orange)}
 .mine ul{margin:10px 0 0;padding:0}
 
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 var(--padr) env(safe-area-inset-bottom,0px) var(--pad);background:rgba(14,14,14,.96);border-top:1px solid var(--rule);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
-.tabs button{height:var(--tabh);min-width:0;padding:0 2px;background:none;border:0;border-top:3px solid transparent;margin-top:-1px;font-size:14px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:var(--mute);cursor:pointer}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:4;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:0 var(--padr) env(safe-area-inset-bottom,0px) var(--pad);background:rgba(14,14,14,.96);border-top:1px solid var(--rule);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tabs button[hidden]{display:none}
+@media (max-width:360px){nav.tabs button[role="tab"]{font-size:10px;letter-spacing:0;padding:0}}
+.tabs button{height:var(--tabh);min-width:0;padding:0 2px;background:none;border:0;border-top:3px solid transparent;margin-top:-1px;font-size:13px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;color:var(--mute);cursor:pointer}
 @media (max-width:389px){.tabs button{font-size:12.5px;letter-spacing:0}.tabs button em{margin-left:3px}}
 @media (max-width:339px){.tabs button{font-size:11px}}
 .tabs button[aria-selected="true"]{color:var(--fg);border-top-color:var(--orange)}
@@ -182,6 +184,25 @@ button.pgi:active{background:#171716}
 .pgw{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
 .pgw .chip{min-height:38px;font-size:14px}
 /* a speaker: photo, title, the text about them */
+.phb{margin-top:14px}
+.phst{margin-top:10px;min-height:20px;font-size:15px;color:var(--mute)}
+.phst.bad{color:var(--orange)}
+.phg{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.phg button{position:relative;display:block;padding:0;border:0;background:#1b1b1b;aspect-ratio:1;overflow:hidden;cursor:pointer}
+.phg img{display:block;width:100%;height:100%;object-fit:cover}
+.phg button.new::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--orange)}
+.phe{margin-top:16px;color:var(--mute);font-size:15px}
+.phv{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
+.phv[hidden]{display:none}
+.phv .im{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.phv img{max-width:100%;max-height:100%;object-fit:contain}
+.phv .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px var(--padr) max(10px,env(safe-area-inset-bottom,0px)) var(--pad);color:var(--mute);font-size:13px}
+.phv .bar span{flex:1;min-width:0;text-align:center;line-height:1.25}
+.phv .bar button{min-width:44px;font-size:24px;padding:0}
+.phv .bar button,.phv .bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:0;background:#1b1b1b;color:var(--fg);font:inherit;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;text-decoration:none}
+.phv .bar a{background:var(--orange);color:#fff}
+.phv .bar button[disabled]{opacity:.35}
+.phv .x{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:var(--padr);min-width:44px;min-height:44px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:26px;cursor:pointer}
 .psheet{z-index:3;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));padding-bottom:0}
 .psheet .sheet-in{padding-bottom:24px}
 .psheet .back{margin:0 0 18px;background:none;border:0;padding:8px 0;color:var(--mute);font:inherit;font-size:13px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;cursor:pointer}
@@ -293,6 +314,17 @@ button.pgi:active{background:#171716}
       <div class="mine" id="mine" hidden><p class="kick">Your questions</p><ul id="mylist"></ul></div>
     </div>
 
+    <div class="pane" id="pane-ph" role="tabpanel" aria-labelledby="tab-ph" hidden>
+      <p class="kick">Photos of the day</p>
+      <h2>Photos</h2>
+      <p class="hint">Add yours — everyone in the hall sees it. Tap a photo to see it big and save it. A photo cannot be taken back.</p>
+      <div class="phb"><button type="button" class="big" id="phAdd"><span id="phAddT">Add photo</span><span aria-hidden="true">+</span></button></div>
+      <input type="file" id="phFile" accept="image/*" hidden>
+      <p class="phst" id="phSt" role="status"></p>
+      <div class="phg" id="phGrid"></div>
+      <p class="phe" id="phEmpty" hidden>No photos yet. Yours could be the first.</p>
+    </div>
+
     <div class="pane" id="pane-prog" role="tabpanel" aria-labelledby="tab-prog" hidden>
       <p class="kick" id="pgDay">TAS3D 2026</p>
       <h2>Programme</h2>
@@ -375,13 +407,20 @@ button.pgi:active{background:#171716}
   <div class="chc"><span id="chT">You are chosen!</span></div>
   <button type="button" class="cx" id="chX">Close</button>
 </div>
+<div class="phv" id="phv" hidden role="dialog" aria-label="Photo">
+  <button type="button" class="x" id="phvX" aria-label="Close">×</button>
+  <div class="im"><img id="phvImg" alt=""></div>
+  <div class="bar"><button type="button" id="phvPrev" aria-label="Previous photo">‹</button><span id="phvCap"></span><a id="phvSave" href="#" target="_blank" rel="noopener">Save</a><button type="button" id="phvNext" aria-label="Next photo">›</button></div>
+</div>
 <nav class="tabs" id="tabs" role="tablist" hidden>
   <button type="button" role="tab" id="tab-react" aria-controls="pane-react" aria-selected="true">Reactions</button>
   <button type="button" role="tab" id="tab-ask" aria-controls="pane-ask" aria-selected="false">Questions<em id="qbadge" hidden></em></button>
   <button type="button" role="tab" id="tab-prog" aria-controls="pane-prog" aria-selected="false">Programme</button>
+  <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
 </nav>
-<script src="../assets/config.js?v=716e8caf"></script>
+<script src="../assets/config.js?v=09c2844d"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
+<script src="../assets/photos.js?v=dbf6a1f5"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN || { brokers: [], roles: [], reactions: [] };
@@ -453,6 +492,9 @@ button.pgi:active{background:#171716}
     $('pane-react').hidden = tab !== 'react';
     $('pane-ask').hidden = tab !== 'ask';
     $('pane-prog').hidden = tab !== 'prog';
+    $('pane-ph').hidden = tab !== 'ph';
+    $('tab-ph').hidden = !PH;
+    $('tab-ph').setAttribute('aria-selected', tab === 'ph' ? 'true' : 'false');
     $('tab-react').setAttribute('aria-selected', tab === 'react' ? 'true' : 'false');
     $('tab-ask').setAttribute('aria-selected', tab === 'ask' ? 'true' : 'false');
     $('tab-prog').setAttribute('aria-selected', tab === 'prog' ? 'true' : 'false');
@@ -515,6 +557,7 @@ button.pgi:active{background:#171716}
     else if (t === C.base + '/quiz') onQuiz(text, kept);
     else if (t === C.base + '/qw') onQW(text);
     else if (t === C.base + '/an') onAn(text, kept);
+    else if (t === C.base + '/foto') onFoto(text);
   }
 
   // ================= the quiz "Render or photo?" =================
@@ -705,7 +748,7 @@ button.pgi:active{background:#171716}
     clearTimeout(liveT);
     var url = C.brokers[liveIdx % C.brokers.length], c, was = false;
     c = live = new TasMQ(url, {
-      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); conn(); quizSend(); gameFlush(true); pickUi(); },
+      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); conn(); quizSend(); gameFlush(true); pickUi(); },
       onMessage: onMsg,
       onClose: function () {
         if (live !== c) return;
@@ -969,9 +1012,80 @@ button.pgi:active{background:#171716}
   $('pollClose').addEventListener('click', function () { sheetOpen = false; vpick = vbusy ? vpick : -1; render(); });
   $('pollbar').addEventListener('click', function () { sheetOpen = true; render(); try { $('pollQ').focus({ preventScroll: true }); } catch (e) {} });
 
+  // ================= the photo feed =================
+  // The store is the organizer's Google Drive through a small script (checkin/photos.js). The list comes from there when the
+  // tab opens and then every minute while it is open; a photo someone has just added comes at once over MQTT ('foto').
+  // Nobody removes a photo from a phone: the organizer tidies the Drive folder himself, and the list follows within a minute.
+  // The phone sends a JPEG of at most 1600 px.
+  var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phBusy = false, phNew = {}, phCur = -1, phSeen = {};
+  function phOpen() { if (!PH) return; if (Date.now() - phAt > 60000) phFetch(); phTick(); }
+  function phTick() { clearInterval(phT); phT = setInterval(function () { if (tab === 'ph' && !document.hidden) phFetch(); }, 60000); }
+  function phFetch() {
+    if (!PH) return;
+    TasPhotos.list().then(function (a) { phList = a; phAt = Date.now(); phDraw(); }, function () { if (!phList.length) phStatus('The photos did not load. Check the connection.', true); });
+  }
+  function phStatus(t, bad) { var e = $('phSt'); e.textContent = t || ''; e.classList.toggle('bad', !!bad); }
+  function phDraw() {
+    var g = $('phGrid'); g.textContent = '';
+    phList.forEach(function (p, i) {
+      var b = document.createElement('button'), im = document.createElement('img');
+      b.type = 'button'; b.setAttribute('aria-label', 'Photo ' + (i + 1)); if (phNew[p.id]) b.className = 'new';
+      im.loading = 'lazy'; im.alt = ''; im.src = TasPhotos.thumb(p.id, 400);
+      im.onerror = function () { b.remove(); };          // a broken id from the air, or a photo just hidden
+      b.appendChild(im); b.addEventListener('click', function () { phView(phList.indexOf(p)); });
+      g.appendChild(b);
+    });
+    $('phEmpty').hidden = phList.length > 0 || phAt === 0;
+  }
+  function onFoto(text) {
+    var d = json(text); if (!d || !TasPhotos.idOk(d.id) || phSeen[d.id]) return;
+    phSeen[d.id] = 1;
+    phList.unshift({ id: d.id, t: +d.t || Date.now(), r: String(d.r || '') }); phDraw();
+  }
+  $('phAdd').addEventListener('click', function () { if (!phBusy) $('phFile').click(); });
+  $('phFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = '';
+    if (!f || phBusy) return;
+    phBusy = true; $('phAdd').disabled = true; $('phAddT').textContent = 'Sending…'; phStatus('Preparing the photo…');
+    TasPhotos.shrink(f, 1600, 0.82).then(function (d) {
+      phStatus('Sending…');
+      return TasPhotos.add(d, st.role || 'vis');
+    }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.err) || 'no answer');
+      phNew[r.id] = 1; phSeen[r.id] = 1;
+      phList.unshift({ id: r.id, t: +r.t || Date.now(), r: st.role || 'vis' }); phDraw();
+      phStatus('Added. Everyone sees it now.');
+      if (live && live.ok) live.publish(C.base + '/foto', JSON.stringify({ id: r.id, t: r.t, r: st.role || 'vis' }), {}).catch(function () {});
+      setTimeout(function () { if (!phBusy) phStatus(''); }, 4000);
+    }).catch(function (e) {
+      phStatus(/too big/.test(e.message) ? 'This photo is too big.' : /not a (jpeg|picture)/.test(e.message) ? 'This is not a photo.' : 'Did not go through. Try again.', true);
+    }).then(function () { phBusy = false; $('phAdd').disabled = false; $('phAddT').textContent = 'Add photo'; });
+  });
+  // the viewer: one photo on the whole screen, Prev / Next
+  function phView(i) {
+    if (!phList.length || i < 0) { $('phv').hidden = true; phCur = -1; return; }
+    phCur = Math.max(0, Math.min(i, phList.length - 1));
+    var p = phList[phCur], when = new Date(p.t);
+    $('phvImg').src = TasPhotos.thumb(p.id, 1600);
+    $('phvSave').href = TasPhotos.download(p.id);
+    $('phvCap').textContent = (TasPhotos.roleName(p.r) || 'Guest') + ' · ' + when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + (phCur + 1) + ' / ' + phList.length;
+    $('phvPrev').disabled = phCur === 0; $('phvNext').disabled = phCur >= phList.length - 1;
+    $('phv').hidden = false;
+  }
+  $('phvX').addEventListener('click', function () { $('phv').hidden = true; phCur = -1; });
+  $('phvPrev').addEventListener('click', function () { phView(phCur - 1); });
+  $('phvNext').addEventListener('click', function () { phView(phCur + 1); });
+  (function () {   // swipe left / right in the viewer
+    var x0 = null; var v = $('phv');
+    v.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    v.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (dx < -50) phView(phCur + 1); else if (dx > 50) phView(phCur - 1); });
+  })();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'ph') phOpen(); });
+
   $('tab-react').addEventListener('click', function () { tab = 'react'; justDone = false; pOpen = ''; render(); });
   $('tab-ask').addEventListener('click', function () { tab = 'ask'; justDone = false; pOpen = ''; render(); });
   $('tab-prog').addEventListener('click', function () { tab = 'prog'; justDone = false; pOpen = ''; render(); window.scrollTo(0, 0); });
+  $('tab-ph').addEventListener('click', function () { tab = 'ph'; justDone = false; pOpen = ''; render(); window.scrollTo(0, 0); phOpen(); });
 
   window.addEventListener('online', function () { attempt = Math.min(attempt, 1); go(); qgo(); openLive(); });
   document.addEventListener('visibilitychange', function () {

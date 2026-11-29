@@ -68,7 +68,7 @@
       votes: {},                             // phone id -> {o, t} for the current poll (= ph[current].votes)
       ph: {},                                // every poll of this round: id -> {id, q, o, votes, n, total, at}; kept until Reset
       rx: {},                                // reactions since this page was opened
-      cfg: { scene: 'checkin', qr: true, rx: true, deck: '', live: '', cmp: '', at: 0, w: '' },   // what the screen shows, set by the host
+      cfg: { scene: 'checkin', qr: true, rx: true, deck: '', live: '', cmp: '', pho: '', at: 0, w: '' },   // what the screen shows, set by the host
       total: 0, counts: {}, pollCounts: [], pollTotal: 0,
       game: { id: '', st: 'off', target: 0, per: 0, pk: 0, ph: 0, t1: 0, at: 0, w: '' },   // the opening game (host; the prank's steps also from the screen)
       gs: null,                              // its score: {id, total, target, roles, players, np, ms, top, pl} (from the screen)
@@ -276,7 +276,7 @@
         }
       }
     }
-    var SCENES = { blank: 1, logo: 1, qr: 1, checkin: 1, poll: 1, polls: 1, shift: 1, slides: 1, game: 1, quiz: 1 };   // polls: every poll of the day at once
+    var SCENES = { blank: 1, logo: 1, qr: 1, checkin: 1, poll: 1, polls: 1, shift: 1, slides: 1, game: 1, quiz: 1, photos: 1 };   // photos: one guest's photo, chosen by the host (cfg.pho)   // polls: every poll of the day at once
     // the same reaction can come through both servers (they pass messages to each other): count it once
     var seenRx = {}, seenRxList = [];
     function firstTime(id) {
@@ -289,7 +289,8 @@
     function idOk(x) { return typeof x === 'string' && /^[a-z0-9]{1,40}$/.test(x); }
     // who wrote a setting: when two changes have the same time, the same one wins on every device
     var WID = Math.random().toString(36).slice(2, 10), fixT = 0;
-    function cfgOut() { return { scene: S.cfg.scene, qr: S.cfg.qr, rx: S.cfg.rx, deck: S.cfg.deck, live: S.cfg.live, cmp: S.cfg.cmp, at: S.cfg.at, w: S.cfg.w }; }
+    function cfgOut() { return { scene: S.cfg.scene, qr: S.cfg.qr, rx: S.cfg.rx, deck: S.cfg.deck, live: S.cfg.live, cmp: S.cfg.cmp, pho: S.cfg.pho, at: S.cfg.at, w: S.cfg.w }; }
+    function phoOk(x) { return typeof x === 'string' && /^[A-Za-z0-9_-]{20,80}$/.test(x); }   // a Drive file id
     function onCfg(x) {
       var d = json(x); if (!d) return;
       var at = +d.at || 0, w = String(d.w || '');
@@ -300,7 +301,7 @@
         return;
       }
       S.cfg = { scene: SCENES[d.scene] ? d.scene : 'checkin', qr: d.qr !== false, rx: d.rx !== false,
-        deck: idOk(d.deck) ? d.deck : '', live: idOk(d.live) ? d.live : '', cmp: idOk(d.cmp) ? d.cmp : '', at: at, w: w };   // cmp: the poll whose "before and after" is shown (scene shift)
+        deck: idOk(d.deck) ? d.deck : '', live: idOk(d.live) ? d.live : '', cmp: idOk(d.cmp) ? d.cmp : '', pho: phoOk(d.pho) ? d.pho : '', at: at, w: w };   // cmp: the poll whose "before and after" is shown (scene shift)
       changed();
     }
     // one guest: at most C.rx.max reactions in C.rx.per seconds. The phone stops there by itself;
@@ -725,7 +726,7 @@
       endPoll: function () { setNow({ k: 'none' }); if (S.cfg.scene === 'poll') api.setCfg({ scene: 'checkin' }); },
       // what the screen shows: {scene}, {qr}, {rx}, {deck} (slides of which folder), {live} (the speaker who has the screen: Start / Stop)
       setCfg: function (p) {
-        var n = { scene: S.cfg.scene, qr: S.cfg.qr, rx: S.cfg.rx, deck: S.cfg.deck, live: S.cfg.live, cmp: S.cfg.cmp };
+        var n = { scene: S.cfg.scene, qr: S.cfg.qr, rx: S.cfg.rx, deck: S.cfg.deck, live: S.cfg.live, cmp: S.cfg.cmp, pho: S.cfg.pho };
         for (var k in p) n[k] = p[k];
         n.at = Math.max(Date.now(), S.cfg.at + 1); n.w = WID;
         pub(B + '/cfg', JSON.stringify(n), { qos: 1, retain: true });

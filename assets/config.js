@@ -129,6 +129,10 @@ window.TAS3D_CHECKIN = {
       { id: 'closing', from: '20:09', to: '20:25', kind: 'info', title: 'Closing and group photo', say: 'Thank you for this day. Please stay for the photo.' }
     ]
   },
+  // the guests' photo feed (tab Photos): the Google Apps Script web app in the organizer's account (ikenji.cg@gmail.com),
+  //   project "TAS3D Photos", folder "TAS3D 2026 Photos" in his Drive; see tools/photos-apps-script/. Empty url = no tab.
+  //   The host hides a photo with the admin code (script property ADMIN), typed once in the host panel — not kept here.
+  photos: { url: 'https://script.google.com/macros/s/AKfycbw3yOfo30QfB7kLG7kK3Z8dk3eLXMzhAgxmwavKs9ZiJ8yEtxV0FdBp821__oJPMQka4w/exec' },
   // the quiz "Render or photo?": seconds for one picture
   quiz: { sec: 15 },
   // how many reactions one guest may send: max in every `per` seconds (the phone stops there, the screen ignores the rest)

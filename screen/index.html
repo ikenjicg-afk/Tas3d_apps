@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '4e9a10099b';</script>
+<script>window.TAS3D_BUILD = '938d76353f';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -188,7 +188,11 @@ html.noqr .main.pollv .pn{margin-top:1.4rem;font-size:1.6rem}
 body.qon .stage,body.qon .bigqr{opacity:.12}
 
 /* scenes */
-html.sc-blank .cols,html.sc-blank .stage,html.sc-logo .cols,html.sc-logo .stage{display:none}
+html.sc-blank .cols,html.sc-blank .stage,html.sc-logo .cols,html.sc-logo .stage,html.sc-photos .cols,html.sc-photos .stage{display:none}
+/* one guest's photo, chosen by the host: on black, whole, with a soft change */
+.phs{position:fixed;inset:0;z-index:1;background:#000;overflow:hidden}
+.phs img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .6s}
+.phs img.on{opacity:1}
 /* Blank is where the screen goes back to (Stop, "Take off the screen", a closed game): pure black, the same black a video ends on */
 html.sc-blank,html.sc-blank body{background:#000}
 .biglogo{position:fixed;inset:0;z-index:1;display:flex;align-items:center;justify-content:center}
@@ -488,6 +492,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
   </div>
 </section>
 <section class="biglogo" id="biglogo" hidden><i role="img" aria-label="TAS3D"></i></section>
+<section class="phs" id="phs" hidden aria-label="Photo"><img id="phsA" alt=""><img id="phsB" alt=""></section>
 <section class="bigqr" id="bigqr" hidden>
   <img src="../assets/qr.svg?v=b2d99942" alt="QR code for the guests' page" width="33" height="33">
   <h2>Scan to join</h2>
@@ -600,11 +605,12 @@ html.pv .ctl,html.pv .setp{display:none!important}
   document.addEventListener('visibilitychange', function () { if (document.hidden) Object.keys(frames).forEach(function (id) { if (!frames[id].t) byTimer(id); }); });
 })();
 </script>
-<script src="../assets/config.js?v=716e8caf"></script>
+<script src="../assets/config.js?v=09c2844d"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
-<script src="../assets/hub.js?v=03fd4e9b"></script>
+<script src="../assets/hub.js?v=53559ab3"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
 <script src="../assets/slides.js?v=92e64ae6"></script>
+<script src="../assets/photos.js?v=dbf6a1f5"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN;
@@ -859,6 +865,8 @@ html.pv .ctl,html.pv .setp{display:none!important}
     if (PREVIEW) previewSlide(scene === 'slides' && have);
     document.documentElement.classList.toggle('sc-blank', scene === 'blank' || noSlides);     // not 'logo': .logo is the small logo
     document.documentElement.classList.toggle('sc-logo', scene === 'logo');
+    document.documentElement.classList.toggle('sc-photos', scene === 'photos');
+    phsView(scene === 'photos' ? cfg.pho : '');
     document.documentElement.classList.toggle('sc-slides', scene === 'slides');
     document.documentElement.classList.toggle('sc-game', scene === 'game');
     gameView(S, scene === 'game');
@@ -866,7 +874,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
     quizView(S, scene === 'quiz');
     $('biglogo').hidden = scene !== 'logo';
     document.documentElement.classList.toggle('noqr', !cfg.qr);
-    $('stage').hidden = scene === 'blank' || scene === 'logo' || scene === 'qr' || scene === 'slides' || scene === 'game' || scene === 'quiz';
+    $('stage').hidden = scene === 'blank' || scene === 'logo' || scene === 'qr' || scene === 'slides' || scene === 'game' || scene === 'quiz' || scene === 'photos';
     $('bigqr').hidden = scene !== 'qr';
     $('vCheck').hidden = scene !== 'checkin'; $('vPoll').hidden = scene !== 'poll'; $('vPolls').hidden = scene !== 'polls';
     document.documentElement.classList.toggle('sc-polls', scene === 'polls');
@@ -894,6 +902,19 @@ html.pv .ctl,html.pv .setp{display:none!important}
     $('liveT').textContent = DEMO ? 'Demo' : ok ? 'Live' : 'No connection';
     if (!PREVIEW) settings(up);
   }
+  // ---- a guest's photo (scene "photos"): the one the host chose, cfg.pho; two layers for a soft change between photos
+  var phsId = '', phsFlip = false;
+  function phsView(id) {
+    $('phs').hidden = !id;
+    if (id === phsId) return;
+    phsId = id;
+    if (!id || !window.TasPhotos) { $('phsA').classList.remove('on'); $('phsB').classList.remove('on'); return; }
+    var img = $(phsFlip ? 'phsA' : 'phsB'), other = $(phsFlip ? 'phsB' : 'phsA'); phsFlip = !phsFlip;
+    var pre = new Image();
+    pre.onload = function () { if (phsId !== id) return; img.src = pre.src; img.classList.add('on'); other.classList.remove('on'); };
+    pre.src = TasPhotos.thumb(id, 1920);
+  }
+
   // ---- the opening game: the picture comes out of render noise as the hall taps RENDER
   var gDoneId = '', GR = null, gLastSt = '', gLastId = '', gCdEnd = 0, gShown = 0, gHist = [], gS = null, gGame = null, gOn = false, gTxtAt = 0, gTgt = 0, gPMax = 0, gPNow = 0;
   // like a bucket render (V-Ray): black at first, the picture comes in small squares in a shuffled order;

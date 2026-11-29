@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '4e9a10099b';</script>
+<script>window.TAS3D_BUILD = '938d76353f';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -87,7 +87,7 @@ button,input,textarea{font:inherit;color:inherit}
 @media (min-width:700px){.gwarn{align-items:center}}
 .gcard .btn.big{flex:1 1 100%;min-height:64px;font-size:18px}
 .gcard.pk{border-color:var(--orange)}
-@media (max-width:480px){.tabs button{font-size:12px;letter-spacing:.01em;padding-left:2px;padding-right:2px}.tabs em{margin-left:3px;padding:1px 4px;font-size:10px;letter-spacing:0}.tabs em.dot{margin-left:4px;padding:0;font-size:0}.sub button{font-size:12px;letter-spacing:.01em}.sub em{margin-left:4px;padding:1px 5px;font-size:10px}}
+@media (max-width:480px){.tabs button{font-size:12px;letter-spacing:.01em;padding-left:7px;padding-right:7px}.tabs em{margin-left:3px;padding:1px 4px;font-size:10px;letter-spacing:0}.tabs em.dot{margin-left:4px;padding:0;font-size:0}.sub button{font-size:12px;letter-spacing:.01em}.sub em{margin-left:4px;padding:1px 5px;font-size:10px}}
 /* Screen settings (tab Screen): what the screen's own Settings showed — the hall does not see any of it */
 .sset{margin-top:12px;border-top:1px solid var(--rule)}
 .ssr{padding:14px 0;border-bottom:1px solid var(--rule)}
@@ -115,6 +115,12 @@ button,input,textarea{font:inherit;color:inherit}
 .anl button em{font-style:normal;margin-left:8px;padding:1px 6px;background:var(--orange);color:#fff;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:2px}
 .anb .hint{margin-top:10px;font-size:13px}
 /* sound */
+.phg{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.phg .ph{position:relative;aspect-ratio:1;background:#1b1b1b;overflow:hidden}
+.phg .ph img{display:block;width:100%;height:100%;object-fit:cover}
+.phg .ph{display:block;border:0;padding:0;cursor:pointer}
+.phg .ph.sel{outline:3px solid var(--orange);outline-offset:-3px}
+.phg .ph.live::after{content:"ON THE SCREEN";position:absolute;left:0;right:0;bottom:0;padding:4px 0;background:var(--orange);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;text-align:center}
 .slots{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .slot{position:relative;min-height:84px;padding:12px 12px 14px;border:1px solid #2c2c2b;background:var(--card);color:var(--fg);font:inherit;text-align:left;cursor:pointer;overflow:hidden;touch-action:manipulation}
 .slot .k{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
@@ -161,8 +167,10 @@ h2.sec.first{margin-top:6px}
 .bigqr .qrb svg{width:100%;height:auto}
 .bigqr p{font-size:18px;text-align:center}
 .tabs{margin-top:20px;border-bottom:1px solid var(--rule)}
-.trow{display:flex}
-.trow button{flex:1 1 auto;min-width:0}
+.trow{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.trow::-webkit-scrollbar{display:none}
+.trow button{flex:1 0 auto;min-width:0}
+.trow button[hidden]{display:none}
 .tabs button{min-height:52px;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;font-size:14px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mute);cursor:pointer}
 .tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--orange)}
 .tabs em{font-style:normal;margin-left:6px;padding:1px 6px;background:#2a2a29;color:var(--fg);font-size:11px;border-radius:9px}
@@ -281,6 +289,7 @@ h2.sec{margin-top:30px;font-size:22px}
     <button type="button" role="tab" data-tab="game" aria-selected="false">Game<em id="tGm" class="dot" hidden></em></button>
     <button type="button" role="tab" data-tab="snd" aria-selected="false">Sound<em id="tS" class="dot" hidden></em></button>
     <button type="button" role="tab" data-tab="scr" aria-selected="false">Screen<em id="tX" class="dot" hidden></em></button>
+    <button type="button" role="tab" data-tab="photos" aria-selected="false" id="tabPh" hidden>Photos<em id="tPh" hidden></em></button>
     </div>
   </div>
   <!-- inside Game: everything the hall takes part in; inside Sound: short tracks and background music -->
@@ -429,6 +438,16 @@ h2.sec{margin-top:30px;font-size:22px}
     </div>
   </section>
 
+  <section class="pane" id="p-photos" hidden>
+    <p class="kick">The guests' photos</p>
+    <p class="big" id="phN">0</p>
+    <p class="hint">Everyone in the hall adds photos from the tab Photos; nobody can take one back from a phone. To remove one, move or delete the file in the Drive folder “TAS3D 2026 Photos” — the feed follows within a minute.</p>
+    <div class="b" style="margin-top:14px"><button type="button" class="btn o" id="phShow" disabled>Show on the screen</button><button type="button" class="btn" id="phOff" hidden>Take off the screen</button><button type="button" class="btn" id="phReload">Refresh</button></div>
+    <p class="hint" id="phPickHint">Tap a photo to choose it, then “Show on the screen”.</p>
+    <p class="hint" id="phMsg" role="status" hidden></p>
+    <div class="phg" id="phGrid"></div>
+  </section>
+
   <section class="pane" id="p-scr" hidden>
     <p class="hint bad" id="spSt" hidden></p>
     <div id="spBox" hidden>
@@ -483,11 +502,12 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=716e8caf"></script>
+<script src="../assets/config.js?v=09c2844d"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
-<script src="../assets/hub.js?v=03fd4e9b"></script>
+<script src="../assets/hub.js?v=53559ab3"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
+<script src="../assets/photos.js?v=dbf6a1f5"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN;
@@ -525,6 +545,38 @@ h2.sec{margin-top:30px;font-size:22px}
     var key = TasSlidesKey.get();
     $('openScreen').href = '../screen/' + (window.TAS3D_BUILD ? '?v=' + window.TAS3D_BUILD : '') + (key ? '#k=' + key : '');
 
+    // ---- the guests' photos: the list from the Google script (checkin/photos.js), Hide with the admin code
+    var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phSel = '', phLive = '';
+    $('tabPh').hidden = !PH;
+    function phMsg(t) { var e = $('phMsg'); e.textContent = t || ''; e.hidden = !t; }
+    function phUI() {
+      if (!PH) return;
+      var on = S.cfg.scene === 'photos' && S.cfg.pho;
+      $('phShow').disabled = !phSel || (on && phSel === S.cfg.pho); $('phOff').hidden = !on;
+      $('phPickHint').hidden = !!phSel;
+      if (phLive !== (on || '')) { phLive = on || ''; phDraw(); }        // the "on the screen" mark follows the screen
+      if (Date.now() - phAt > 20000) phFetch();
+      clearInterval(phT); phT = setInterval(function () { if (tab === 'photos' && !document.hidden) phFetch(); }, 20000);
+    }
+    function phFetch() {
+      TasPhotos.list().then(function (a) { phList = a; phAt = Date.now(); phDraw(); phMsg(''); }, function () { phMsg('The photos did not load. Check the connection.'); });
+    }
+    function phDraw() {
+      $('phN').textContent = phList.length;
+      var g = $('phGrid'); g.textContent = '';
+      var on = S.cfg.scene === 'photos' ? S.cfg.pho : '';
+      phList.forEach(function (p) {
+        var d = document.createElement('button'), im = document.createElement('img');
+        d.type = 'button'; d.className = 'ph' + (phSel === p.id ? ' sel' : '') + (on === p.id ? ' live' : ''); d.setAttribute('aria-label', 'Choose this photo');
+        im.loading = 'lazy'; im.alt = ''; im.src = TasPhotos.thumb(p.id, 400);
+        d.addEventListener('click', function () { phSel = phSel === p.id ? '' : p.id; phDraw(); phUI(); });
+        d.appendChild(im); g.appendChild(d);
+      });
+    }
+    $('phShow').addEventListener('click', function () { if (!phSel) return; var id = phSel; guard('Show on the screen', function () { hub.setCfg({ scene: 'photos', pho: id }); }); });
+    $('phOff').addEventListener('click', function () { guard('Take off the screen', function () { hub.setCfg({ scene: 'logo', pho: '' }); }); });
+    $('phReload').addEventListener('click', phFetch);
+
     // ---- tabs
     document.querySelectorAll('.tabs button').forEach(function (b) {
       b.addEventListener('click', function () { tab = b.getAttribute('data-tab'); keepTabs(); render(); });
@@ -555,7 +607,7 @@ h2.sec{margin-top:30px;font-size:22px}
     var warnGo = null, warnAt = 0;
     function gameOn() { return (/^(ready|run|hang|boot|bsod)$/.test(S.game.st) && S.cfg.scene === 'game') || (/^(ready|ask|show)$/.test(S.quiz.st) && S.cfg.scene === 'quiz'); }
     function onNow() {
-      var sc = S.cfg.scene, nm = { blank: 'a blank screen', logo: 'the logo', qr: 'the QR code', checkin: 'the check-in', poll: 'the poll', polls: 'all poll results', shift: 'the change of a poll', game: 'the game', quiz: 'the quiz' }[sc];
+      var sc = S.cfg.scene, nm = { blank: 'a blank screen', logo: 'the logo', qr: 'the QR code', checkin: 'the check-in', poll: 'the poll', polls: 'all poll results', shift: 'the change of a poll', game: 'the game', quiz: 'the quiz', photos: 'a guest’s photo' }[sc];
       if (sc === 'slides') {
         nm = 'slides';
         if (dc && dc.state.list) dc.state.list.decks.forEach(function (d) { if (d.id === S.cfg.deck) nm = d.sp ? 'a picture from “Screen”' : 'slides · ' + d.name; });
@@ -1056,6 +1108,7 @@ h2.sec{margin-top:30px;font-size:22px}
       document.querySelectorAll('#subG button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === subG ? 'true' : 'false'); });
       document.querySelectorAll('#subS button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === subS ? 'true' : 'false'); });
       $('p-checkin').hidden = tab !== 'checkin'; $('p-slides').hidden = tab !== 'slides'; $('p-snd').hidden = tab !== 'snd'; $('p-scr').hidden = tab !== 'scr';
+      $('p-photos').hidden = tab !== 'photos'; if (tab === 'photos') phUI();
       $('p-game').hidden = !(gm && (subG === 'render' || subG === 'quiz')); $('gRender').hidden = subG !== 'render'; $('gQuiz').hidden = subG !== 'quiz';
       $('p-rnd').hidden = !(gm && subG === 'rnd'); $('p-poll').hidden = !(gm && subG === 'poll'); $('p-qs').hidden = !(gm && subG === 'qs');
       if (tab === 'slides') { slidesUI(); renderAn(); }
