@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '92059921cb';</script>
+<script>window.TAS3D_BUILD = '49c1430ff7';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -203,6 +203,12 @@ button.pgi:active{background:#171716}
 .phv .bar button,.phv .bar a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:0;background:#1b1b1b;color:var(--fg);font:inherit;font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;text-decoration:none}
 .phv .bar a{background:var(--orange);color:#fff}
 .phv .bar button[disabled]{opacity:.35}
+.phc .phch{padding:max(16px,env(safe-area-inset-top,0px)) var(--padr) 6px var(--pad)}
+.phc .phch h2{font-size:26px;line-height:1.1;letter-spacing:var(--tr-l)}
+.phc .phch p{margin-top:6px;color:var(--mute);font-size:15px}
+.phc .bar{gap:10px}
+.phc .bar button{flex:1;min-height:56px;font-size:16px}
+.phc .bar button.yes{background:var(--orange);color:#fff}
 .phv .x{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:var(--padr);min-width:44px;min-height:44px;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:26px;cursor:pointer}
 .psheet{z-index:3;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));padding-bottom:0}
 .psheet .sheet-in{padding-bottom:24px}
@@ -407,6 +413,11 @@ button.pgi:active{background:#171716}
   <p class="kick">TAS3D 2026</p>
   <div class="chc"><span id="chT">You are chosen!</span></div>
   <button type="button" class="cx" id="chX">Close</button>
+</div>
+<div class="phv phc" id="phc" hidden role="dialog" aria-modal="true" aria-labelledby="phcH">
+  <div class="phch"><h2 id="phcH">Send this photo?</h2><p>Everyone in the hall will see it. It cannot be taken back.</p></div>
+  <div class="im"><img id="phcImg" alt="The photo you chose"></div>
+  <div class="bar"><button type="button" id="phcNo">No</button><button type="button" class="yes" id="phcYes">Yes, send</button></div>
 </div>
 <div class="phv" id="phv" hidden role="dialog" aria-label="Photo">
   <button type="button" class="x" id="phvX" aria-label="Close">×</button>
@@ -1081,14 +1092,42 @@ button.pgi:active{background:#171716}
     phList.unshift(p); phDraw();
   }
   $('phAdd').addEventListener('click', function () { if (!phBusy) $('phFile').click(); });
+  // a chosen photo is shown first, as it will be sent, with "Send this photo?" — No drops it (a wrong pick), Yes sends it;
+  // the phone's Back is No
+  var phAsk = null, phcHist = false;
+  function phDone() { phBusy = false; $('phAdd').disabled = false; $('phAddT').textContent = 'Add photo'; }
+  function phConfirm(d) {
+    return new Promise(function (res) {
+      phAsk = res;
+      $('phcImg').src = d;
+      $('phc').hidden = false;
+      try { history.pushState({ tasPhc: 1 }, ''); phcHist = true; } catch (e) { phcHist = false; }
+      try { $('phcYes').focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+  function phAnswer(yes, fromBack) {
+    if ($('phc').hidden || !phAsk) return;
+    var res = phAsk; phAsk = null;
+    $('phc').hidden = true; $('phcImg').removeAttribute('src');
+    if (phcHist && !fromBack) { phcHist = false; try { history.back(); } catch (e) {} }
+    phcHist = false;
+    res(yes);
+  }
+  $('phcYes').addEventListener('click', function () { phAnswer(true); });
+  $('phcNo').addEventListener('click', function () { phAnswer(false); });
+  window.addEventListener('popstate', function () { if (!$('phc').hidden) phAnswer(false, true); });
   $('phFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f || phBusy) return;
     var role = st.role || 'vis';
-    phBusy = true; $('phAdd').disabled = true; $('phAddT').textContent = 'Sending…'; phStatus('Preparing the photo…');
+    phBusy = true; $('phAdd').disabled = true; phStatus('Preparing the photo…');
     TasPhotos.shrink(f, 1600, 0.82).then(function (d) {
-      phStatus('Sending…');
-      return TasPhotos.add(d, role);
+      phStatus('');
+      return phConfirm(d).then(function (yes) {
+        if (!yes) throw new Error('cancelled');
+        $('phAddT').textContent = 'Sending…'; phStatus('Sending…');
+        return TasPhotos.add(d, role);
+      });
     }).then(function (r) {
       var p = { id: r.id, t: +r.t || Date.now(), r: role };
       phNew[r.id] = 1; phPushed[r.id] = { at: Date.now(), p: p };
@@ -1098,11 +1137,12 @@ button.pgi:active{background:#171716}
       if (live && live.ok) live.publish(C.base + '/foto', JSON.stringify({ id: r.id, t: p.t, r: role }), {}).catch(function () {});
     }).catch(function (e) {
       var m = e && e.message || '';
+      if (m === 'cancelled') return phStatus('');
       phStatus(m === 'too big' ? 'This photo is too big.' :
         /not a (jpeg|picture)/.test(m) ? 'This photo cannot be read here. Choose a JPEG photo.' :
         m === 'timeout' || m === 'network' ? 'The connection is too slow right now. Try again in a moment.' :
         'Did not go through. Try again.', true);
-    }).then(function () { phBusy = false; $('phAdd').disabled = false; $('phAddT').textContent = 'Add photo'; });
+    }).then(phDone);
   });
   // the viewer: one photo on the whole screen; ‹ › or a swipe; the phone's Back closes it (not the page);
   // Save gives the phone's own share sheet ("Save Image") where it can share a file, else Drive's download
