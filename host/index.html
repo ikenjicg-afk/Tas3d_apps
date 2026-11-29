@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '938d76353f';</script>
+<script>window.TAS3D_BUILD = '92059921cb';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -119,6 +119,7 @@ button,input,textarea{font:inherit;color:inherit}
 .phg .ph{position:relative;aspect-ratio:1;background:#1b1b1b;overflow:hidden}
 .phg .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .phg .ph{display:block;border:0;padding:0;cursor:pointer}
+.phg .ph[hidden]{display:none}
 .phg .ph.sel{outline:3px solid var(--orange);outline-offset:-3px}
 .phg .ph.live::after{content:"ON THE SCREEN";position:absolute;left:0;right:0;bottom:0;padding:4px 0;background:var(--orange);color:#fff;font-size:10px;font-weight:700;letter-spacing:.06em;text-align:center}
 .slots{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -507,7 +508,7 @@ h2.sec{margin-top:30px;font-size:22px}
 <script src="../assets/hub.js?v=53559ab3"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
-<script src="../assets/photos.js?v=dbf6a1f5"></script>
+<script src="../assets/photos.js?v=f85bec72"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN;
@@ -545,8 +546,10 @@ h2.sec{margin-top:30px;font-size:22px}
     var key = TasSlidesKey.get();
     $('openScreen').href = '../screen/' + (window.TAS3D_BUILD ? '?v=' + window.TAS3D_BUILD : '') + (key ? '#k=' + key : '');
 
-    // ---- the guests' photos: the list from the Google script (checkin/photos.js), Hide with the admin code
-    var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phSel = '', phLive = '';
+    // ---- the guests' photos: the same list as the guests', from the Google script (checkin/photos.js). A tap chooses one,
+    // "Show on the screen" puts it there (the screen checks that it is in the organizer's folder). render() runs on every
+    // reaction, so this keeps to one request at a time and one timer.
+    var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phSel = '', phLive = '', phLoading = false, phTiles = {};
     $('tabPh').hidden = !PH;
     function phMsg(t) { var e = $('phMsg'); e.textContent = t || ''; e.hidden = !t; }
     function phUI() {
@@ -556,21 +559,34 @@ h2.sec{margin-top:30px;font-size:22px}
       $('phPickHint').hidden = !!phSel;
       if (phLive !== (on || '')) { phLive = on || ''; phDraw(); }        // the "on the screen" mark follows the screen
       if (Date.now() - phAt > 20000) phFetch();
-      clearInterval(phT); phT = setInterval(function () { if (tab === 'photos' && !document.hidden) phFetch(); }, 20000);
+      if (!phT) phT = setInterval(function () { if (tab === 'photos' && !document.hidden) phFetch(); }, 20000);
     }
     function phFetch() {
-      TasPhotos.list().then(function (a) { phList = a; phAt = Date.now(); phDraw(); phMsg(''); }, function () { phMsg('The photos did not load. Check the connection.'); });
+      if (phLoading) return;
+      phLoading = true;
+      TasPhotos.list().then(function (a) { phLoading = false; phList = a; phAt = Date.now(); phDraw(); phMsg(''); },
+        function () { phLoading = false; phAt = Date.now() - 12000; phMsg('The photos did not load. Trying again in a few seconds.'); });
+    }
+    function phTile(p) {
+      var d = phTiles[p.id]; if (d) return d;
+      var im = document.createElement('img');
+      d = document.createElement('button'); d.type = 'button'; d.className = 'ph'; d.setAttribute('aria-label', 'Choose this photo');
+      im.loading = 'lazy'; im.alt = '';
+      TasPhotos.show(im, p.id, 400, false, function () { d.hidden = true; });
+      d.addEventListener('click', function () { phSel = phSel === p.id ? '' : p.id; phDraw(); phUI(); });
+      d.appendChild(im);
+      return (phTiles[p.id] = d);
     }
     function phDraw() {
       $('phN').textContent = phList.length;
-      var g = $('phGrid'); g.textContent = '';
-      var on = S.cfg.scene === 'photos' ? S.cfg.pho : '';
-      phList.forEach(function (p) {
-        var d = document.createElement('button'), im = document.createElement('img');
-        d.type = 'button'; d.className = 'ph' + (phSel === p.id ? ' sel' : '') + (on === p.id ? ' live' : ''); d.setAttribute('aria-label', 'Choose this photo');
-        im.loading = 'lazy'; im.alt = ''; im.src = TasPhotos.thumb(p.id, 400);
-        d.addEventListener('click', function () { phSel = phSel === p.id ? '' : p.id; phDraw(); phUI(); });
-        d.appendChild(im); g.appendChild(d);
+      var g = $('phGrid'), want = {}, id, on = S.cfg.scene === 'photos' ? S.cfg.pho : '';
+      phList.forEach(function (p) { want[p.id] = 1; });
+      for (id in phTiles) if (!want[id]) { phTiles[id].remove(); delete phTiles[id]; }
+      if (phSel && !want[phSel]) phSel = '';
+      phList.forEach(function (p, i) {
+        var d = phTile(p);
+        d.classList.toggle('sel', phSel === p.id); d.classList.toggle('live', on === p.id);
+        if (g.children[i] !== d) g.insertBefore(d, g.children[i] || null);
       });
     }
     $('phShow').addEventListener('click', function () { if (!phSel) return; var id = phSel; guard('Show on the screen', function () { hub.setCfg({ scene: 'photos', pho: id }); }); });

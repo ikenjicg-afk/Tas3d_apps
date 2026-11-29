@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '938d76353f';</script>
+<script>window.TAS3D_BUILD = '92059921cb';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -610,7 +610,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
 <script src="../assets/hub.js?v=53559ab3"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
 <script src="../assets/slides.js?v=92e64ae6"></script>
-<script src="../assets/photos.js?v=dbf6a1f5"></script>
+<script src="../assets/photos.js?v=f85bec72"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN;
@@ -902,17 +902,38 @@ html.pv .ctl,html.pv .setp{display:none!important}
     $('liveT').textContent = DEMO ? 'Demo' : ok ? 'Live' : 'No connection';
     if (!PREVIEW) settings(up);
   }
-  // ---- a guest's photo (scene "photos"): the one the host chose, cfg.pho; two layers for a soft change between photos
-  var phsId = '', phsFlip = false;
+  // ---- a guest's photo (scene "photos"): the one the host chose, cfg.pho. The setting travels over an open channel, so the
+  // screen shows the photo only if it is in the organizer's folder (the script's list); it checks again every 30 s and goes
+  // black if he has taken the file away. If the list cannot be read at all, it trusts the host and shows the photo.
+  // Two layers give a soft change from one photo to the next; a picture that fails to load is tried again.
+  var phsId = '', phsFlip = false, phsChk = null, phsTry = null;
+  function phsOff() { $('phsA').classList.remove('on'); $('phsB').classList.remove('on'); }
   function phsView(id) {
     $('phs').hidden = !id;
     if (id === phsId) return;
-    phsId = id;
-    if (!id || !window.TasPhotos) { $('phsA').classList.remove('on'); $('phsB').classList.remove('on'); return; }
-    var img = $(phsFlip ? 'phsA' : 'phsB'), other = $(phsFlip ? 'phsB' : 'phsA'); phsFlip = !phsFlip;
+    phsId = id; clearInterval(phsChk); clearTimeout(phsTry); phsChk = null;
+    if (!id || !window.TasPhotos || !TasPhotos.on) { phsOff(); return; }
+    phsCheck(id, true);
+    phsChk = setInterval(function () { phsCheck(id, false); }, 30000);
+  }
+  function phsCheck(id, first) {
+    TasPhotos.list().then(function (a) {
+      if (phsId !== id) return;
+      var mine = a.some(function (p) { return p.id === id; });
+      if (!mine) phsOff();                                 // not from the folder, or taken away from it
+      else if (first || !$('phsA').classList.contains('on') && !$('phsB').classList.contains('on')) phsShow(id, 0);
+    }, function () { if (phsId === id && first) phsShow(id, 0); });
+  }
+  function phsShow(id, n) {
     var pre = new Image();
-    pre.onload = function () { if (phsId !== id) return; img.src = pre.src; img.classList.add('on'); other.classList.remove('on'); };
-    pre.src = TasPhotos.thumb(id, 1920);
+    pre.onload = function () {
+      if (phsId !== id) return;
+      var img = $(phsFlip ? 'phsA' : 'phsB'), other = $(phsFlip ? 'phsB' : 'phsA'); phsFlip = !phsFlip;
+      img.src = pre.src; img.classList.add('on'); other.classList.remove('on');
+    };
+    TasPhotos.show(pre, id, 1920, false, function () {
+      if (phsId === id && n < 3) phsTry = setTimeout(function () { if (phsId === id) phsShow(id, n + 1); }, 3000);
+    });
   }
 
   // ---- the opening game: the picture comes out of render noise as the hall taps RENDER

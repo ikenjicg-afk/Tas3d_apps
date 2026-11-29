@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '938d76353f';</script>
+<script>window.TAS3D_BUILD = '92059921cb';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -190,6 +190,7 @@ button.pgi:active{background:#171716}
 .phg{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .phg button{position:relative;display:block;padding:0;border:0;background:#1b1b1b;aspect-ratio:1;overflow:hidden;cursor:pointer}
 .phg img{display:block;width:100%;height:100%;object-fit:cover}
+.phg button[hidden]{display:none}
 .phg button.new::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--orange)}
 .phe{margin-top:16px;color:var(--mute);font-size:15px}
 .phv{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}
@@ -420,7 +421,7 @@ button.pgi:active{background:#171716}
 </nav>
 <script src="../assets/config.js?v=09c2844d"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
-<script src="../assets/photos.js?v=dbf6a1f5"></script>
+<script src="../assets/photos.js?v=f85bec72"></script>
 <script>
 (function () {
   var C = window.TAS3D_CHECKIN || { brokers: [], roles: [], reactions: [] };
@@ -1014,71 +1015,143 @@ button.pgi:active{background:#171716}
 
   // ================= the photo feed =================
   // The store is the organizer's Google Drive through a small script (checkin/photos.js). The list comes from there when the
-  // tab opens and then every minute while it is open; a photo someone has just added comes at once over MQTT ('foto').
-  // Nobody removes a photo from a phone: the organizer tidies the Drive folder himself, and the list follows within a minute.
-  // The phone sends a JPEG of at most 1600 px.
-  var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phBusy = false, phNew = {}, phCur = -1, phSeen = {};
-  function phOpen() { if (!PH) return; if (Date.now() - phAt > 60000) phFetch(); phTick(); }
-  function phTick() { clearInterval(phT); phT = setInterval(function () { if (tab === 'ph' && !document.hidden) phFetch(); }, 60000); }
-  function phFetch() {
+  // tab opens and then every minute while it is open (one request at a time; if it fails, once more a few seconds later,
+  // and the old list stays). A photo someone has just added comes at once over MQTT ('foto'); such a photo stays for two
+  // minutes even if the script's list does not have it yet, then the list decides (so a stray id from the air goes away).
+  // Nobody removes a photo from a phone: the organizer tidies the Drive folder himself, and the list follows.
+  var PH = !!(window.TasPhotos && TasPhotos.on), phList = [], phAt = 0, phT = null, phBusy = false, phNew = {}, phCurId = '',
+    phPushed = {}, phTiles = {}, phLoading = false, phRetryT = null, phStT = null, phFile = null, phvHist = false;
+  var PH_KEEP = 120000, PH_AIR_MAX = 30;
+  function phOpen() {
     if (!PH) return;
-    TasPhotos.list().then(function (a) { phList = a; phAt = Date.now(); phDraw(); }, function () { if (!phList.length) phStatus('The photos did not load. Check the connection.', true); });
+    if (Date.now() - phAt > 60000) phFetch();
+    if (!phT) phT = setInterval(function () { if (tab === 'ph' && !document.hidden) phFetch(); }, 60000);
   }
-  function phStatus(t, bad) { var e = $('phSt'); e.textContent = t || ''; e.classList.toggle('bad', !!bad); }
+  function phFetch(again) {
+    if (!PH || phLoading) return;
+    phLoading = true; clearTimeout(phRetryT);
+    TasPhotos.list().then(function (a) {
+      phLoading = false; phAt = Date.now();
+      var have = {}, keep = [], id;
+      a.forEach(function (p) { have[p.id] = 1; });
+      for (id in phPushed) { if (have[id] || Date.now() - phPushed[id].at > PH_KEEP) delete phPushed[id]; else keep.push(phPushed[id].p); }
+      phList = keep.concat(a).sort(function (x, y) { return y.t - x.t; });
+      if ($('phSt').classList.contains('bad') && !phBusy) phStatus('');
+      phDraw();
+    }, function () {
+      phLoading = false;
+      if (!phList.length) phStatus('The photos are loading slowly. Trying again…', true);
+      if (!again) phRetryT = setTimeout(function () { phFetch(true); }, 4000 + Math.random() * 6000);
+    });
+  }
+  function phStatus(t, bad, clearIn) {
+    clearTimeout(phStT);
+    var e = $('phSt'); e.textContent = t || ''; e.classList.toggle('bad', !!bad);
+    if (clearIn) phStT = setTimeout(function () { phStatus(''); }, clearIn);
+  }
+  // the grid keeps one tile per photo: a new photo or a fresh list moves tiles, it does not load every picture again
+  function phTile(p) {
+    var b = phTiles[p.id]; if (b) return b;
+    var im = document.createElement('img');
+    b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Open the photo');
+    im.loading = 'lazy'; im.alt = '';
+    TasPhotos.show(im, p.id, 400, false, function () { b.hidden = true; });   // a stray id from the air, or a photo gone
+    b.appendChild(im);
+    b.addEventListener('click', function () { phView(p.id); });
+    return (phTiles[p.id] = b);
+  }
   function phDraw() {
-    var g = $('phGrid'); g.textContent = '';
+    var g = $('phGrid'), want = {}, id;
+    phList.forEach(function (p) { want[p.id] = 1; });
+    for (id in phTiles) if (!want[id]) { phTiles[id].remove(); delete phTiles[id]; }
     phList.forEach(function (p, i) {
-      var b = document.createElement('button'), im = document.createElement('img');
-      b.type = 'button'; b.setAttribute('aria-label', 'Photo ' + (i + 1)); if (phNew[p.id]) b.className = 'new';
-      im.loading = 'lazy'; im.alt = ''; im.src = TasPhotos.thumb(p.id, 400);
-      im.onerror = function () { b.remove(); };          // a broken id from the air, or a photo just hidden
-      b.appendChild(im); b.addEventListener('click', function () { phView(phList.indexOf(p)); });
-      g.appendChild(b);
+      var b = phTile(p);
+      b.classList.toggle('new', !!phNew[p.id]);
+      if (g.children[i] !== b) g.insertBefore(b, g.children[i] || null);
     });
     $('phEmpty').hidden = phList.length > 0 || phAt === 0;
+    if (phCurId && !$('phv').hidden) phView(phCurId);
   }
+  function phIndex(id) { for (var i = 0; i < phList.length; i++) if (phList[i].id === id) return i; return -1; }
   function onFoto(text) {
-    var d = json(text); if (!d || !TasPhotos.idOk(d.id) || phSeen[d.id]) return;
-    phSeen[d.id] = 1;
-    phList.unshift({ id: d.id, t: +d.t || Date.now(), r: String(d.r || '') }); phDraw();
+    var d = json(text); if (!PH || !d || !TasPhotos.idOk(d.id) || phIndex(d.id) >= 0) return;
+    if (Object.keys(phPushed).length >= PH_AIR_MAX) return;
+    var p = { id: d.id, t: Math.min(+d.t || Date.now(), Date.now()), r: String(d.r || '').slice(0, 8) };
+    phPushed[d.id] = { at: Date.now(), p: p };
+    phList.unshift(p); phDraw();
   }
   $('phAdd').addEventListener('click', function () { if (!phBusy) $('phFile').click(); });
   $('phFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f || phBusy) return;
+    var role = st.role || 'vis';
     phBusy = true; $('phAdd').disabled = true; $('phAddT').textContent = 'Sending…'; phStatus('Preparing the photo…');
     TasPhotos.shrink(f, 1600, 0.82).then(function (d) {
       phStatus('Sending…');
-      return TasPhotos.add(d, st.role || 'vis');
+      return TasPhotos.add(d, role);
     }).then(function (r) {
-      if (!r || !r.ok) throw new Error((r && r.err) || 'no answer');
-      phNew[r.id] = 1; phSeen[r.id] = 1;
-      phList.unshift({ id: r.id, t: +r.t || Date.now(), r: st.role || 'vis' }); phDraw();
-      phStatus('Added. Everyone sees it now.');
-      if (live && live.ok) live.publish(C.base + '/foto', JSON.stringify({ id: r.id, t: r.t, r: st.role || 'vis' }), {}).catch(function () {});
-      setTimeout(function () { if (!phBusy) phStatus(''); }, 4000);
+      var p = { id: r.id, t: +r.t || Date.now(), r: role };
+      phNew[r.id] = 1; phPushed[r.id] = { at: Date.now(), p: p };
+      if (phIndex(r.id) < 0) phList.unshift(p);
+      phDraw();
+      phStatus('Added. Everyone sees it now.', false, 4000);
+      if (live && live.ok) live.publish(C.base + '/foto', JSON.stringify({ id: r.id, t: p.t, r: role }), {}).catch(function () {});
     }).catch(function (e) {
-      phStatus(/too big/.test(e.message) ? 'This photo is too big.' : /not a (jpeg|picture)/.test(e.message) ? 'This is not a photo.' : 'Did not go through. Try again.', true);
+      var m = e && e.message || '';
+      phStatus(m === 'too big' ? 'This photo is too big.' :
+        /not a (jpeg|picture)/.test(m) ? 'This photo cannot be read here. Choose a JPEG photo.' :
+        m === 'timeout' || m === 'network' ? 'The connection is too slow right now. Try again in a moment.' :
+        'Did not go through. Try again.', true);
     }).then(function () { phBusy = false; $('phAdd').disabled = false; $('phAddT').textContent = 'Add photo'; });
   });
-  // the viewer: one photo on the whole screen, Prev / Next
-  function phView(i) {
-    if (!phList.length || i < 0) { $('phv').hidden = true; phCur = -1; return; }
-    phCur = Math.max(0, Math.min(i, phList.length - 1));
-    var p = phList[phCur], when = new Date(p.t);
-    $('phvImg').src = TasPhotos.thumb(p.id, 1600);
-    $('phvSave').href = TasPhotos.download(p.id);
-    $('phvCap').textContent = (TasPhotos.roleName(p.r) || 'Guest') + ' · ' + when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + (phCur + 1) + ' / ' + phList.length;
-    $('phvPrev').disabled = phCur === 0; $('phvNext').disabled = phCur >= phList.length - 1;
-    $('phv').hidden = false;
+  // the viewer: one photo on the whole screen; ‹ › or a swipe; the phone's Back closes it (not the page);
+  // Save gives the phone's own share sheet ("Save Image") where it can share a file, else Drive's download
+  var TOUCH = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  function phView(id) {
+    var i = phIndex(id);
+    if (i < 0) return phClose();
+    var p = phList[i], img = $('phvImg'), when = new Date(p.t || Date.now());
+    if (phCurId !== id || $('phv').hidden) {
+      phCurId = id; phFile = null;
+      TasPhotos.show(img, id, 1600, true, null);
+      $('phvSave').href = TasPhotos.download(id);
+      if (TOUCH && navigator.canShare) TasPhotos.blob(id).then(function (b) {
+        var f = new File([b], 'TAS3D-2026-photo.jpg', { type: 'image/jpeg' });
+        if (phCurId === id && navigator.canShare({ files: [f] })) phFile = f;
+      }, function () {});
+    }
+    $('phvCap').textContent = (TasPhotos.roleName(p.r) || 'Guest') + ' · ' + when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + (i + 1) + ' / ' + phList.length;
+    $('phvPrev').disabled = i === 0; $('phvNext').disabled = i >= phList.length - 1;
+    if ($('phv').hidden) {
+      $('phv').hidden = false;
+      try { history.pushState({ tasPhv: 1 }, ''); phvHist = true; } catch (e) { phvHist = false; }
+    }
   }
-  $('phvX').addEventListener('click', function () { $('phv').hidden = true; phCur = -1; });
-  $('phvPrev').addEventListener('click', function () { phView(phCur - 1); });
-  $('phvNext').addEventListener('click', function () { phView(phCur + 1); });
-  (function () {   // swipe left / right in the viewer
-    var x0 = null; var v = $('phv');
-    v.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
-    v.addEventListener('touchend', function (e) { if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null; if (dx < -50) phView(phCur + 1); else if (dx > 50) phView(phCur - 1); });
+  function phClose(fromBack) {
+    if ($('phv').hidden) return;
+    $('phv').hidden = true; phCurId = ''; phFile = null;
+    if (phvHist && !fromBack) { phvHist = false; try { history.back(); } catch (e) {} }
+    phvHist = false;
+  }
+  function phStep(k) { var i = phIndex(phCurId); if (i >= 0 && phList[i + k]) phView(phList[i + k].id); }
+  window.addEventListener('popstate', function () { if (!$('phv').hidden) phClose(true); });
+  $('phvX').addEventListener('click', function () { phClose(); });
+  $('phvPrev').addEventListener('click', function () { phStep(-1); });
+  $('phvNext').addEventListener('click', function () { phStep(1); });
+  $('phvSave').addEventListener('click', function (e) {
+    if (!phFile || !navigator.share) return;                 // the link: Drive's download
+    e.preventDefault();
+    navigator.share({ files: [phFile] }).catch(function () {});
+  });
+  (function () {   // swipe left / right in the viewer (one finger; a pinch is not a swipe)
+    var x0 = null, y0 = 0; var v = $('phv');
+    v.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    v.addEventListener('touchend', function (e) {
+      if (x0 === null) return;
+      var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      phStep(dx < 0 ? 1 : -1);
+    });
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'ph') phOpen(); });
 
