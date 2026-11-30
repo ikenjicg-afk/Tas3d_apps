@@ -97,38 +97,39 @@ window.TAS3D_CHECKIN = {
   // 28.11.2026: times and names from the organizer's programme sheet "TAS3D 2026 — Programme" (28.11); the titles of the
   //   talks are translated from Russian — check them. Roles, photos and Instagram: from https://tas3d.uz/en/ as it was on
   //   28.11.2026 (the photos are the files on that site, by address — they are not copied here). The site has no longer
-  //   texts about the speakers. Bloom Arch Studio on the site: Islambek Urazbaev. PromptX: Isfandiyor Jurabaev — name, photo and text from the organizer (28.11, evening), not from the site.
+  //   texts about the speakers. Bloom Arch Studio: Islambek Urazbayev, PromptX: Isfandiyor Juraboev — the spelling, roles and times of the organizer's agenda (30.11, 17:35); the PromptX photo and text from the organizer (28.11).
   program: {
     day: '3 December 2026',
     note: 'Every talk: 25 minutes and 5 minutes for questions.',
     people: {
       kenji: { name: 'KENJI', role: 'Host · Lead 3D Artist at Apex Development', bio: '', photo: 'https://tas3d.uz/media/speakers/kenji.jpg', ig: 'knji.knji' },
-      artem: { name: 'Artem Kupriianenko', role: 'Founder of OMEGA RENDER', bio: '', photo: 'https://tas3d.uz/media/speakers/artem-kupriianenko.jpg', ig: 'kupriianenko_art' },
-      vlad: { name: 'Vlad Sidorenko', role: 'Art Director at OMEGA RENDER', bio: '', photo: 'https://tas3d.uz/media/speakers/vlad-sidorenko.jpg', ig: 'vsdrnko' },
-      daniel: { name: 'Daniel Nagaets', role: 'Founder of RENDER CAMP and Fortes Vision', bio: '', photo: 'https://tas3d.uz/media/speakers/daniel-nagaets-hq.jpg', ig: 'danielnagaets' },
-      bloom: { name: 'Islambek Urazbaev', role: 'Architect, co-founder and COO of Bloom Arch Studio', bio: '', photo: 'https://tas3d.uz/media/speakers/islambek-urazbaev.jpg', ig: 'iurazbaevv' },
-      promptx: { name: 'Isfandiyor Jurabaev', role: 'Co-founder and CTO of PromptX, an Uzbek AI platform',
+      artem: { name: 'Artem Kupriianenko', role: 'Founder of the international studio OMEGA', bio: '', photo: 'https://tas3d.uz/media/speakers/artem-kupriianenko.jpg', ig: 'kupriianenko_art' },
+      vlad: { name: 'Vlad Sidorenko', role: 'Creative Director of Omegarender', bio: '', photo: 'https://tas3d.uz/media/speakers/vlad-sidorenko.jpg', ig: 'vsdrnko' },
+      daniel: { name: 'Daniel Nagaets', role: 'Founder of Render.Camp and FORTES.VISION', bio: '', photo: 'https://tas3d.uz/media/speakers/daniel-nagaets-hq.jpg', ig: 'danielnagaets' },
+      bloom: { name: 'Islambek Urazbayev', role: 'Co-founder and COO of Bloom Arch Studio', bio: '', photo: 'https://tas3d.uz/media/speakers/islambek-urazbaev.jpg', ig: 'iurazbaevv' },
+      promptx: { name: 'Isfandiyor Juraboev', role: 'Co-founder and CTO of PromptX, an Uzbek AI Platform',
         bio: 'The history of artificial intelligence, how it works and where it is going — and then AI in architecture in practice, on real cases of the PromptX platform.',
         photo: 'isfandiyor-jurabaev.jpg', ig: '' },
-      wellington: { name: 'Wellington Franzao', role: 'Creative Director, podcast host, and three-time award-winning CG artist', bio: '', photo: 'https://tas3d.uz/media/speakers/wellington-franzao.jpg', ig: 'franzao.f' },
+      wellington: { name: 'Wellington Franzão', role: 'Creative Director, Podcast Host, and Three-Time Award-Winning CG Artist', bio: '', photo: 'https://tas3d.uz/media/speakers/wellington-franzao.jpg', ig: 'franzao.f' },
       zach: { name: 'Zach Bai', role: 'Co-founder of D5 Render', bio: '', photo: 'https://tas3d.uz/media/speakers/zach-bai.jpg', ig: 'd5officialaccount' }
     },
+    // 30.11.2026, 17:35: the organizer's new agenda (the PDF "TAS3D 2026 - Programme"); the panel stays without names (his rule)
     items: [
-      { id: 'doors', from: '14:00', kind: 'info', title: 'Doors open, registration', ann: false },
-      { id: 'opening', from: '15:00', to: '15:20', kind: 'talk', by: ['kenji'], title: 'Opening video and the opening of the day',
+      { id: 'doors', from: '14:00', to: '15:00', kind: 'info', title: 'Registration', ann: false },
+      { id: 'opening', from: '15:00', to: '15:20', kind: 'talk', by: ['kenji'], title: 'Intro Video and Official Opening by Host',
         say: 'We are starting. Please take your seats.' },
-      { id: 'artem', from: '15:20', to: '15:50', kind: 'talk', by: ['artem'], title: 'AI and content: the beautiful picture has lost its value — how to stay in demand' },
-      { id: 'vlad', from: '15:53', to: '16:23', kind: 'talk', by: ['vlad'], title: 'An AI pipeline on a real project' },
-      { id: 'daniel', from: '16:26', to: '16:56', kind: 'talk', by: ['daniel'], title: 'Archviz is marketing: what to learn and what level to aim for' },
-      { id: 'bloom', from: '16:59', to: '17:29', kind: 'talk', by: ['bloom'], title: 'Architecture and AI: how it was before and how it is now' },
-      { id: 'coffee', from: '17:32', to: '18:02', kind: 'break', title: 'Coffee break', note: 'The PromptX prize draw is right after the break.',
-        say: 'We start again at {to} with PromptX and the prize draw. Do not be late.' },
-      { id: 'promptx', from: '18:05', to: '18:35', kind: 'talk', by: ['promptx'], title: 'How AI works under the hood + the prize draw' },
-      { id: 'wellington', from: '18:38', to: '19:08', kind: 'talk', by: ['wellington'], lang: 'EN', title: 'Sketches art' },
-      { id: 'zach', from: '19:11', to: '19:41', kind: 'talk', by: ['zach'], lang: 'EN', title: 'AI agents take a project from the first idea to the final delivery' },
-      { id: 'panel', from: '19:44', to: '20:09', kind: 'talk', by: [], title: 'Panel discussion',
+      { id: 'artem', from: '15:20', to: '15:50', kind: 'talk', by: ['artem'], title: 'AI and Content: The Beautiful Picture Has Lost Its Value — How to Stay in Demand' },
+      { id: 'vlad', from: '15:55', to: '16:25', kind: 'talk', by: ['vlad'], title: 'An AI Pipeline on a Real Project' },
+      { id: 'daniel', from: '16:25', to: '16:55', kind: 'talk', by: ['daniel'], title: 'Archviz Is Marketing: What to Learn and What Level to Aim For' },
+      { id: 'bloom', from: '17:00', to: '17:30', kind: 'talk', by: ['bloom'], title: 'Beyond Rendering: AI & the Future of Masterplanning' },
+      { id: 'coffee', from: '17:30', to: '17:50', kind: 'break', title: 'Coffee Break', note: 'The PromptX giveaway is right after the break.',
+        say: 'We start again at {to} with PromptX and the giveaway. Do not be late.' },
+      { id: 'promptx', from: '17:50', to: '18:20', kind: 'talk', by: ['promptx'], title: 'AI Explained: From Fundamentals to Practical Applications — The PromptX Experience + Giveaway' },
+      { id: 'wellington', from: '18:25', to: '18:55', kind: 'talk', by: ['wellington'], lang: 'EN', title: 'Sketches Art' },
+      { id: 'zach', from: '18:55', to: '19:25', kind: 'talk', by: ['zach'], lang: 'EN', title: 'AI Agents Take a Project from First Idea to Final Delivery' },
+      { id: 'panel', from: '19:25', to: '20:00', kind: 'talk', by: [], lang: 'EN', title: 'Panel Discussion',
         say: 'The panel discussion is on. Please listen carefully.' },
-      { id: 'closing', from: '20:09', to: '20:25', kind: 'info', title: 'Closing and group photo', say: 'Thank you for this day. Please stay for the photo.' }
+      { id: 'closing', from: '20:00', to: '20:10', kind: 'info', title: 'Closing Remarks and Group Photo', say: 'Thank you for this day. Please stay for the photo.' }
     ]
   },
   // the guests' photo feed (tab Photos): the Google Apps Script web app in the organizer's account (ikenji.cg@gmail.com),
