@@ -68,14 +68,36 @@ window.TAS3D_CHECKIN = {
     hsalt: 'd6c48d2d9d4b939d25b712c6a483ce87',
     wrap: '129ddf7e4e4b9bbda771f54a7a8b1c6678470a4bacb9fe137ca89db27c46342419c898bf56b9f73b804c2036ef0477b64b55d7b4bc13c4bb67407163'
   },
-  // ready-made polls in the host panel (the host can also write a new one)
+  // ready-made polls in the host panel, numbered in this order (the host can also write a new one). [question, answers (2–8),
+  // way]: way.m — how many answers each guest may choose (2–4; without it one); way.x — the number of the answer (from 0)
+  // that comes with a typed text, way.xp — the hint in that field (what the guests type is listed for the host and goes on
+  // the screen only when the host says so); way.en — [the question, [the answers]] in English, shown small under the
+  // Russian ones on the phones and the screen; way.by — whose slide the poll goes with (a note in the host panel only).
+  // 30.11, 23:20–23:35: the organizer's list in his words and order, in Russian with English under it; the speaker's two
+  // slide polls in English only, last.
   polls: [
-    ['How many years have you been in 3D?', ['Less than 1', '1–3', '3–5', '5–10', '10+']],
-    ['Which renderer do you use most?', ['Corona', 'V-Ray', 'D5 Render', 'Unreal Engine', 'Twinmotion', 'Other']],
-    ['Where are you from?', ['Uzbekistan', 'Russia', 'Kazakhstan', 'Belarus', 'Other country']],
-    ['Is this your first TAS3D?', ['Yes, first time', 'No, I was here in 2025']],
-    ['How was this talk?', ['Loved it', 'It was good', 'So-so']]
+    ['Сколько лет ты в профессии?', ['Ещё учусь', 'До 2 лет', '2–5 лет', '5–10 лет', 'Руководитель или владелец студии'],
+      { en: ['How many years have you been in the profession?', ['Still studying', 'Up to 2 years', '2–5 years', '5–10 years', 'Studio head or owner']] }],
+    ['Откуда вы?', ['Узбекистан', 'Россия', 'Казахстан', 'Беларусь', 'Другое'],
+      { x: 4, xp: 'Город или страна · City or country', en: ['Where are you from?', ['Uzbekistan', 'Russia', 'Kazakhstan', 'Belarus', 'Other']] }],
+    ['Английский доклад без перевода понимаете?', ['Да, полностью', 'Наполовину', 'Жду перевод', 'Киваю с умным видом'],
+      { en: ['Do you understand a talk in English without translation?', ['Yes, completely', 'About half', 'Waiting for the translation', 'I nod and look smart']] }],
+    ['Как часто используешь ИИ в работе?', ['Каждый день', 'Иногда — для идей и референсов', 'Пока присматриваюсь', 'Не использую', 'Боюсь, что это он использует меня'],
+      { en: ['How often do you use AI in your work?', ['Every day', 'Sometimes — for ideas and references', 'Still checking it out', 'I don’t use it', 'I’m afraid it’s using me']] }],
+    ['ИИ заменит архитекторов и визуализаторов?', ['Да, и скоро', 'Частично — заберёт рутину', 'Нет, без человека никак', 'Только если научится понимать правки клиента'],
+      { en: ['Will AI replace architects and visualisers?', ['Yes, and soon', 'Partly — it will take the routine', 'No, not without a human', 'Only if it learns to understand client revisions']] }],
+    ['Что хочешь получить от TAS3D?', ['Новые ИИ-инструменты', 'Понять, куда движется индустрия', 'Сотрудников или партнёров', 'Знакомство со спикерами', 'Я пришёл за кофе и 2 сендвича с пирожком'],
+      { en: ['What do you want to get from TAS3D?', ['New AI tools', 'To see where the industry is going', 'Employees or partners', 'To meet the speakers', 'I came for the coffee, two sandwiches and a pie']] }],
+    ['Каким рендером пользуешься чаще всего?', ['Corona', 'V-Ray', 'D5 Render', 'Unreal Engine', 'Twinmotion', 'Другой'],
+      { en: ['Which renderer do you use most?', ['Corona', 'V-Ray', 'D5 Render', 'Unreal Engine', 'Twinmotion', 'Other']] }],
+    ['Ты впервые на TAS3D?', ['Да, впервые', 'Нет, я был здесь в 2025'],
+      { en: ['Is this your first TAS3D?', ['Yes, first time', 'No, I was here in 2025']] }],
+    ['Как тебе доклад?', ['Очень понравился', 'Хороший', 'Так себе'],
+      { en: ['How was this talk?', ['Loved it', 'It was good', 'So-so']] }],
+    ['Which of you speak English as a second language?', ['English is not my first language', 'English is my first language'], { by: 'Wellington Franzão' }],
+    ['In sketches, what should you prioritize? (Choose 2 answers)', ['Modeling', 'Lighting', 'High-res render', 'Exploration'], { m: 2, by: 'Wellington Franzão' }]
   ],
+
   // the talk timer (host: under Start; the speaker's page: the same row): after `glow` minutes of a running talk the row
   // glows softly in orange (a slow pulse, nothing jumps) — on the speaker's phone and in the host panel. 0 = never.
   timer: { glow: 30 },

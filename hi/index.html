@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'ae4a1cbdaa';</script>
+<script>window.TAS3D_BUILD = 'de2bc23685';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -45,6 +45,10 @@ h1{margin-top:10px;font-size:clamp(56px,17vw,112px);line-height:.9;letter-spacin
 @media (hover:hover){.role:not(.sel):not([disabled]):hover{color:var(--orange)}.role:not(.sel):not([disabled]):hover .rd{border-color:var(--orange)}}
 .role:not(.sel):active{background:#1b1b1b}
 .role.sel{background:var(--orange);color:#fff;padding-left:14px;padding-right:14px}
+.ptx{border-top:1px solid var(--rule);padding:12px 0 4px}
+.ptx input{width:100%;height:56px;padding:0 14px;border:1px solid var(--orange);border-radius:0;background:#141413;color:var(--fg);font:inherit;font-size:20px;outline:0}
+.ptx input::placeholder{color:var(--mute)}
+.ptxs{margin-top:10px}
 .role.sel .rd{border-color:#fff;background:#fff;box-shadow:inset 0 0 0 5px var(--orange)}
 .role[disabled]{cursor:default}
 .role[disabled]:not(.sel){opacity:.32}
@@ -120,6 +124,11 @@ h1{margin-top:10px;font-size:clamp(56px,17vw,112px);line-height:.9;letter-spacin
 .sheet-in{max-width:620px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top,0px)) var(--padr) calc(24px + env(safe-area-inset-bottom,0px)) var(--pad)}
 .sheet .kick{color:var(--orange)}
 .sheet h2{margin-top:10px;font-size:clamp(32px,9.5vw,52px);line-height:1;letter-spacing:var(--tr-l)}
+/* the poll in English, small under the Russian */
+.sheet .qe{margin-top:8px;color:var(--mute);font-size:16px;line-height:1.3}.sheet .qe:empty{display:none}
+#pollOpts .role .nm{display:block}#pollOpts .role .nm em{display:block;margin-top:3px;font-style:normal;font-size:14px;line-height:1.2;letter-spacing:0;color:var(--mute)}
+#pollOpts .role.sel .nm em{color:rgba(255,255,255,.8)}
+.res div p span:first-child em{display:block;margin-top:2px;font-style:normal;font-size:13px;color:var(--mute)}
 .sheet .roles{margin-top:22px}
 .sheet .go{background:linear-gradient(rgba(11,11,11,0),#0b0b0b 14px)}
 .res{margin-top:22px;border-top:1px solid var(--rule)}
@@ -362,8 +371,11 @@ button.pgi:active{background:#171716}
   <div class="sheet-in">
     <p class="kick" id="pollK">Poll</p>
     <h2 id="pollQ" tabindex="-1"></h2>
+    <p class="qe" id="pollQe" lang="en"></p>
     <div class="roles" id="pollOpts" role="group" aria-labelledby="pollQ"></div>
+    <div class="ptx" id="pollTxBox" hidden><input type="text" id="pollTx" maxlength="30" autocomplete="off" enterkeyhint="done" aria-label="Your answer"></div>
     <div class="res" id="pollRes" hidden></div>
+    <p class="note ptxs" id="pollTxs" hidden></p>
     <p class="note" id="pollNote"></p>
     <div class="go" id="pollGo"><button type="button" class="big" id="pollOk" disabled><span id="pollOkT">Vote</span><span aria-hidden="true">→</span></button></div>
     <button type="button" class="close" id="pollClose">Back to the remote</button>
@@ -446,7 +458,7 @@ button.pgi:active{background:#171716}
   <button type="button" role="tab" id="tab-prog" aria-controls="pane-prog" aria-selected="false">Agenda</button>
   <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
 </nav>
-<script src="../assets/config.js?v=9dc2df51"></script>
+<script src="../assets/config.js?v=26eea941"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -556,7 +568,7 @@ button.pgi:active{background:#171716}
       clearTimeout(timer); clearTimeout(qtimer); attempt = 0;
       st = fresh(); save(); pick = ''; net = ''; stats = null; justDone = false; tab = 'react';
       $('qtext').value = ''; qInput();
-      sheetOpen = false; vpick = -1; pOpen = '';
+      sheetOpen = false; vpick = []; pOpen = '';
       show('ask');
     }
   }
@@ -971,16 +983,24 @@ button.pgi:active{background:#171716}
   }
 
   // ================= the poll: the host starts it, it pops up here =================
-  var poll = null, pr = null, sheetOpen = false, vpick = -1, vbusy = false, vtimer = null, vattempt = 0, seenPoll = '';
+  // vpick: the answers chosen here before Vote ([2], or [0, 3] in a "choose 2" poll)
+  var poll = null, pr = null, sheetOpen = false, vpick = [], vbusy = false, vtimer = null, vattempt = 0, seenPoll = '';
+  function asList(v) { return Array.isArray(v) ? v : typeof v === 'number' ? [v] : []; }
+  // the answer(s) of a vote in words; the typed one with what was typed
+  function answerText(o, tx) { return asList(o).map(function (i) { return (poll.o[i] || '') + (i === poll.x && tx ? ' (' + tx + ')' : ''); }).join(' and '); }
   function json(x) { try { return JSON.parse(x); } catch (e) { return null; } }
   function onNow(text) {
     var d = json(text) || { k: 'none', at: 0 }, at = +d.at || 0;
     if (poll && at < poll.at) return;                  // an older state from a broker that missed a change
     if (d.k === 'poll' && d.id && Array.isArray(d.o)) {
       var fresh2 = !poll || poll.k !== 'poll' || poll.id !== String(d.id);
-      poll = { k: 'poll', id: String(d.id), q: String(d.q || ''), o: d.o.map(String).slice(0, 6), open: !!d.open, at: at, re: !!d.re,   // re: the same question asked again
+      var po = d.o.map(String).slice(0, 8), pm = d.m | 0, px = d.x == null ? -1 : d.x | 0;
+      poll = { k: 'poll', id: String(d.id), q: String(d.q || ''), o: po, open: !!d.open, at: at, re: !!d.re,   // re: the same question asked again
+        m: pm >= 2 && pm <= 4 && pm < po.length ? pm : 1,                 // how many answers one may choose ("Choose 2 answers")
+        x: px >= 0 && px < po.length ? px : -1, xp: String(d.xp || '').slice(0, 40),   // the option with a typed answer, its hint
+        qe: typeof d.qe === 'string' ? d.qe.slice(0, 200) : '', oe: Array.isArray(d.oe) && d.oe.length === po.length ? d.oe.map(String) : null,   // English, small under
         au: d.au === 'pick' || d.au === 'team' ? d.au : 'all', pk: String(d.pk || ''), el: Array.isArray(d.el) ? d.el : [], tm: String(d.tm || ''), cp: Array.isArray(d.cp) ? d.cp : [], tn: Array.isArray(d.tn) ? d.tn.map(String) : [] };
-      if (fresh2) { vpick = -1; if (pr && pr.id !== poll.id) pr = null; }
+      if (fresh2) { vpick = []; $('pollTx').value = ''; if (pr && pr.id !== poll.id) pr = null; }
     } else { poll = { k: 'none', at: at }; sheetOpen = false; }
     maybePop();
     render();
@@ -989,7 +1009,8 @@ button.pgi:active{background:#171716}
   function onPR(text) {
     var d = json(text);
     if (!d || !Array.isArray(d.n)) return;
-    pr = { id: String(d.id), n: d.n.map(function (v) { return +v || 0; }), total: +d.total || 0, tv: Array.isArray(d.tv) ? d.tv.map(function (v) { return v | 0; }) : null };
+    pr = { id: String(d.id), n: d.n.map(function (v) { return +v || 0; }), total: +d.total || 0, tv: Array.isArray(d.tv) ? d.tv.map(function (v) { return v | 0; }) : null,
+      tx: Array.isArray(d.tx) ? d.tx.slice(0, 12).filter(function (e) { return Array.isArray(e) && typeof e[0] === 'string'; }).map(function (e) { return [e[0].slice(0, 30), e[1] | 0]; }) : null };
     renderPoll();
   }
   // who sees the poll here: 'vote' (this phone votes), 'see' (a team member: the question, the captain votes) or ''
@@ -1023,8 +1044,8 @@ button.pgi:active{background:#171716}
     $('sheet').hidden = !(view === 'remote' && has && sheetOpen);
     lockScroll();
     if (!has) return;
-    $('pollK').textContent = (poll.re ? 'Once more · ' : poll.au === 'team' ? 'Team poll · ' : poll.au === 'pick' ? 'For the chosen · ' : 'Poll · ') + (poll.open ? 'voting open' : 'voting closed');
-    $('pollQ').textContent = poll.q;
+    $('pollK').textContent = (poll.re ? 'Once more · ' : poll.au === 'team' ? 'Team poll · ' : poll.au === 'pick' ? 'For the chosen · ' : 'Poll · ') + (poll.open ? (poll.m > 1 ? 'choose up to ' + poll.m : 'voting open') : 'voting closed');
+    $('pollQ').textContent = poll.q; $('pollQe').textContent = poll.qe || '';
     var canVote = poll.open && !v && mine === 'vote';
     // options
     var box2 = $('pollOpts');
@@ -1035,24 +1056,37 @@ button.pgi:active{background:#171716}
         b.type = 'button'; b.className = 'role'; b.setAttribute('data-i', i); b.setAttribute('aria-pressed', 'false');
         b.innerHTML = '<span class="nm"></span><span class="rd" aria-hidden="true"></span>';
         b.querySelector('.nm').textContent = o;
-        b.addEventListener('click', function () { if (vbusy || voted() || !poll.open || pollMine() !== 'vote') return; vpick = i; renderPoll(); });
+        if (poll.oe && poll.oe[i] && poll.oe[i] !== o) { var em = document.createElement('em'); em.lang = 'en'; em.textContent = poll.oe[i]; b.querySelector('.nm').appendChild(em); }
+        b.addEventListener('click', function () {
+          if (vbusy || voted() || !poll.open || pollMine() !== 'vote') return;
+          var at = vpick.indexOf(i);
+          if (poll.m <= 1) vpick = [i];
+          else if (at >= 0) vpick.splice(at, 1);          // tapped again: taken off
+          else { vpick.push(i); if (vpick.length > poll.m) vpick.shift(); }   // one more than allowed: the first one chosen goes
+          renderPoll();
+          if (i === poll.x && vpick.indexOf(i) >= 0) setTimeout(function () { try { $('pollTx').focus(); } catch (e) {} }, 50);
+        });
         box2.appendChild(b);
       });
     }
     box2.hidden = !canVote && !sending && !(see && poll.open && tans < 0);   // a team member sees the answers to talk them over
     box2.querySelectorAll('.role').forEach(function (b) {
-      var on = +b.getAttribute('data-i') === vpick;
+      var on = vpick.indexOf(+b.getAttribute('data-i')) >= 0;
       b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = sending || see;
     });
     $('pollGo').hidden = !canVote && !sending;
+    // the typed answer: under the options, while its option is chosen
+    var txOn = (canVote || sending) && poll.x >= 0 && vpick.indexOf(poll.x) >= 0;
+    $('pollTxBox').hidden = !txOn; $('pollTx').disabled = sending;
+    $('pollTx').placeholder = poll.xp || 'Type it here';
     var ok = $('pollOk');
-    ok.disabled = vpick < 0 || sending; ok.classList.toggle('wait', sending);
+    ok.disabled = !vpick.length || sending; ok.classList.toggle('wait', sending);
     $('pollOkT').textContent = sending ? 'Sending…' : 'Vote';
     // results after voting or when voting is closed
     var showRes = v || !poll.open || tans >= 0, res = $('pollRes');
     res.hidden = !showRes;
     var note = '', tname = tk >= 0 ? tm.n[tk] || 'your team' : '';
-    if (v) note = (poll.au === 'team' ? 'Thank you, captain! Your team’s answer: ' : 'Thank you! Your vote: ') + (poll.o[st.votes[poll.id]] || '') + '.';
+    if (v) note = (poll.au === 'team' ? 'Thank you, captain! Your team’s answer: ' : 'Thank you! Your vote: ') + answerText(st.votes[poll.id], st.vtx && st.vtx[poll.id]) + '.';
     else if (see && tans >= 0) note = tname + ' answered: ' + (poll.o[tans] || '') + '.';
     else if (see && poll.open) note = 'Your captain votes for ' + tname + '. Talk it over together!';
     else if (!poll.open) note = 'Voting is closed.';
@@ -1062,7 +1096,11 @@ button.pgi:active{background:#171716}
       if (n) n.forEach(function (x) { if (x > max) max = x; });
       if (res.getAttribute('data-p') !== poll.id) {
         res.setAttribute('data-p', poll.id); res.innerHTML = '';
-        poll.o.forEach(function (o) { var d = document.createElement('div'); d.innerHTML = '<p><span></span><span></span></p><i><b></b></i>'; d.querySelector('span').textContent = o; res.appendChild(d); });
+        poll.o.forEach(function (o, i) {
+          var d = document.createElement('div'); d.innerHTML = '<p><span></span><span></span></p><i><b></b></i>'; d.querySelector('span').textContent = o;
+          if (poll.oe && poll.oe[i] && poll.oe[i] !== o) { var em = document.createElement('em'); em.lang = 'en'; em.textContent = poll.oe[i]; d.querySelector('span').appendChild(em); }
+          res.appendChild(d);
+        });
       }
       res.querySelectorAll('div').forEach(function (d, i) {
         var c = n ? n[i] || 0 : 0;
@@ -1073,32 +1111,39 @@ button.pgi:active{background:#171716}
         if (n) { sp.firstChild.textContent = c; sp.lastChild.textContent = ptv ? (tch ? ' · ' + tch : '') : ' · ' + (tot ? Math.round(c / tot * 100) : 0) + '%'; }
         d.querySelector('b').style.width = (max ? c / max * 100 : 0) + '%';
         d.classList.toggle('lead', !!n && max > 0 && c === max);
-        d.classList.toggle('my', v && st.votes[poll.id] === i);      // not 'mine': that class is the list of own questions
+        d.classList.toggle('my', v && asList(st.votes[poll.id]).indexOf(i) >= 0);      // not 'mine': that class is the list of own questions
       });
       if (n) note += (note ? ' ' : '') + (poll.au === 'team' ? tot + ' of ' + (pr.tv ? pr.tv.length : poll.cp.length) + ' teams answered.' : tot + (tot === 1 ? ' vote' : ' votes') + ' so far.');
     }
     $('pollNote').textContent = note;
+    // what the hall typed (only when the host has put it on the screen)
+    var txs = showRes && pr && pr.id === poll.id && pr.tx && pr.tx.length && poll.x >= 0 ? pr.tx : null;
+    $('pollTxs').hidden = !txs;
+    $('pollTxs').textContent = txs ? (poll.o[poll.x] || 'Other') + ': ' + txs.map(function (e) { return e[0] + (e[1] > 1 ? ' ' + e[1] : ''); }).join(' · ') : '';
     $('pollClose').textContent = canVote ? 'Not now' : 'Back to the remote';
   }
   $('pollOk').addEventListener('click', function () {
-    if (vpick < 0 || vbusy || voted() || !poll || !poll.open || pollMine() !== 'vote') return;
-    vattempt = 0; vote(poll.id, vpick);
+    if (!vpick.length || vbusy || voted() || !poll || !poll.open || pollMine() !== 'vote') return;
+    var o = poll.m > 1 ? vpick.slice().sort(function (a, b) { return a - b; }) : vpick[0];
+    var tx = poll.x >= 0 && vpick.indexOf(poll.x) >= 0 ? $('pollTx').value.replace(/\s+/g, ' ').trim().slice(0, 30) : '';
+    vattempt = 0; vote(poll.id, o, tx);
   });
-  function vote(pid, o) {
+  $('pollTx').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); try { $('pollTx').blur(); } catch (x) {} } });
+  function vote(pid, o, tx) {
     clearTimeout(vtimer);
     vbusy = true; vattempt++; renderPoll();
     var mine = st;
-    sendKept(C.base + '/v/' + pid + '/' + st.id, function (g) { return JSON.stringify({ o: o, t: Date.now(), g: g }); }).then(function () {
+    sendKept(C.base + '/v/' + pid + '/' + st.id, function (g) { var m = { o: o, t: Date.now(), g: g }; if (tx) m.tx = tx; return JSON.stringify(m); }).then(function () {
       vbusy = false;
       if (st !== mine) return;
-      st.votes[pid] = o; save(); vpick = -1; renderPoll();
+      st.votes[pid] = o; if (tx) { st.vtx = st.vtx || {}; st.vtx[pid] = tx; } save(); vpick = []; $('pollTx').value = ''; renderPoll();
     }).catch(function () {
       if (st !== mine) { vbusy = false; return; }
       $('pollNote').textContent = 'No connection, retrying…';
-      vtimer = setTimeout(function () { if (poll && poll.id === pid && poll.open) vote(pid, o); else { vbusy = false; renderPoll(); } }, ([1500, 3000, 5000][vattempt - 1] || 8000));
+      vtimer = setTimeout(function () { if (poll && poll.id === pid && poll.open) vote(pid, o, tx); else { vbusy = false; renderPoll(); } }, ([1500, 3000, 5000][vattempt - 1] || 8000));
     });
   }
-  $('pollClose').addEventListener('click', function () { sheetOpen = false; vpick = vbusy ? vpick : -1; render(); });
+  $('pollClose').addEventListener('click', function () { sheetOpen = false; vpick = vbusy ? vpick : []; render(); });
   $('pollbar').addEventListener('click', function () { sheetOpen = true; render(); try { $('pollQ').focus({ preventScroll: true }); } catch (e) {} });
 
   // ================= the photo feed =================

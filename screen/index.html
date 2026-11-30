@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'ae4a1cbdaa';</script>
+<script>window.TAS3D_BUILD = 'de2bc23685';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -180,7 +180,7 @@ html.pv .brwarn{display:none!important}
 .pq{margin-top:1.2rem;font-size:4.2rem;line-height:1;letter-spacing:var(--tr-l)}
 .pk{color:var(--orange)}
 .prows .row{grid-template-columns:minmax(0,19rem) minmax(0,1fr) 5.4rem 4.2rem;min-height:4.9rem;height:auto;padding:.6rem 0}
-.prows .row .nm{white-space:normal;line-height:1.05;font-size:1.95rem}
+.prows .row .nm{white-space:normal;line-height:1.12;padding-bottom:.08em;font-size:1.95rem}   /* g, p, y are not cut off at the bottom */
 .pn{margin-top:1.2rem;font-size:1.35rem;color:var(--mute)}
 html.noqr .main.pollv{display:flex;grid-column:1/-1;align-self:center;justify-self:center;align-items:center;width:min(100%,104rem);text-align:center}
 html.noqr .main.pollv .pq{margin-top:1.2rem;font-size:5rem;line-height:1.02}
@@ -188,6 +188,21 @@ html.noqr .main.pollv .rows{margin-top:2.2rem;width:min(100%,88rem);text-align:l
 html.noqr .prows .row{grid-template-columns:minmax(0,30rem) minmax(0,1fr) 6.2rem 4.8rem;height:auto;min-height:5.2rem;padding:.5rem 0}
 html.noqr .prows .row .nm{font-size:2.4rem}
 html.noqr .main.pollv .pn{margin-top:1.4rem;font-size:1.6rem}
+/* 7–8 answers: lower rows, so the question and all the answers fit */
+.prows.many .row{min-height:3.9rem;padding:.35rem 0}.prows.many .row .nm{font-size:1.6rem}
+html.noqr .prows.many .row{min-height:4.1rem;padding:.3rem 0}html.noqr .prows.many .row .nm{font-size:1.95rem}
+.pollv.many .pq{font-size:3.4rem}html.noqr .main.pollv.many .pq{font-size:4.1rem}
+/* the poll in English, small under the Russian */
+.pqe{margin-top:.7rem;font-size:1.7rem;line-height:1.2;color:var(--mute)}.pqe:empty{display:none}
+html.noqr .main.pollv .pqe{font-size:2rem}
+.prows .row .nm small{display:block;margin-top:.12rem;font-size:1.15rem;line-height:1.15;letter-spacing:0;color:var(--mute)}
+html.noqr .prows .row .nm small{font-size:1.35rem}
+.prows.many .row .nm small{font-size:1rem}html.noqr .prows.many .row .nm small{font-size:1.15rem}
+.pcard .qe2{margin-top:.15rem;font-size:calc(var(--pq) * .55);line-height:1.2;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* what the guests typed (only when the host has put it on the screen) */
+.ptx{margin-top:1rem;font-size:1.45rem;line-height:1.35;color:var(--mute)}
+.ptx b{color:var(--fg);font-weight:400}.ptx i{font-style:normal;color:var(--orange);margin-left:.3em}
+html.noqr .main.pollv .ptx{width:min(100%,88rem);text-align:left;font-size:1.7rem}
 
 /* reactions and the question card on top of everything */
 .rx{position:fixed;bottom:-12vh;z-index:5;font-size:4.4rem;line-height:1;pointer-events:none;will-change:transform,opacity;animation:rise var(--d,3.6s) cubic-bezier(.25,.6,.35,1) forwards;filter:drop-shadow(0 .06em .12em rgba(0,0,0,.35))}
@@ -422,8 +437,10 @@ html.pv .ctl,html.pv .setp{display:none!important}
   <section class="main pollv" id="vPoll" aria-live="polite" hidden>
     <p class="lbl pk" id="pK">Poll · voting open</p>
     <h2 class="pq" id="pQ"></h2>
+    <p class="pqe" id="pQe" lang="en"></p>
     <div class="rows prows" id="pRows"></div>
     <div class="tst" id="pTeams" hidden></div>
+    <p class="ptx" id="pTx" hidden></p>
     <p class="pn" id="pN"></p>
   </section>
 </main>
@@ -620,9 +637,9 @@ html.pv .ctl,html.pv .setp{display:none!important}
   document.addEventListener('visibilitychange', function () { if (document.hidden) Object.keys(frames).forEach(function (id) { if (!frames[id].t) byTimer(id); }); });
 })();
 </script>
-<script src="../assets/config.js?v=9dc2df51"></script>
+<script src="../assets/config.js?v=26eea941"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=55f929b9"></script>
+<script src="../assets/hub.js?v=c65ae34e"></script>
 <script src="../assets/deck.js?v=ef7de7dc"></script>
 <script src="../assets/slides.js?v=9df57383"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
@@ -768,10 +785,11 @@ html.pv .ctl,html.pv .setp{display:none!important}
     $('shN').textContent = 'Before: ' + v(a.total) + ' · After: ' + (b ? v(b.total) : 'not asked yet');
   }
 
-  // ---- every poll of this round at once (also one nobody has voted in yet): up to 9 cards (the last 9), oldest first; live numbers
+  // ---- every poll of this round at once: up to 9 cards (the last 9), oldest first; live numbers. A poll nobody has voted in
+  // is not shown (the organizer, 30.11: "a poll that was not done does not go into the overall results")
   var pgSig = '', pgCards = [];
   function pollsView(S) {
-    var all = Object.keys(S.ph || {}).map(function (k) { return S.ph[k]; }).sort(function (a, b) { return a.at - b.at; }).slice(-9);
+    var all = Object.keys(S.ph || {}).map(function (k) { return S.ph[k]; }).filter(function (p) { return p.total > 0; }).sort(function (a, b) { return a.at - b.at; }).slice(-9);
     var sig = JSON.stringify(all.map(function (p) { return [p.id, p.q, p.o, p.re, !!p.tv]; })), g = $('pGrid');
     if (sig !== pgSig) {
       pgSig = sig; pgCards = []; g.innerHTML = '';
@@ -780,6 +798,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
         var c = document.createElement('div'); c.className = 'pcard';
         c.innerHTML = '<div class="ph"><h3></h3><span class="tot"></span></div><div class="rows"></div>';
         c.querySelector('h3').textContent = p.q;
+        if (p.qe) { var qs = document.createElement('p'); qs.className = 'qe2'; qs.lang = 'en'; qs.textContent = p.qe; c.insertBefore(qs, c.querySelector('.rows')); }
         var rs = [];
         p.o.forEach(function (o) {
           var d = document.createElement('div'); d.className = 'row';
@@ -828,6 +847,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
       var d = document.createElement('div'); d.className = 'row';
       d.innerHTML = '<span class="nm"></span><span class="bar"><i></i><span class="tch"></span></span><span class="n">0</span><span class="pc">0%</span>';
       d.querySelector('.nm').textContent = o;
+      if (p.oe && p.oe[prow.length] && p.oe[prow.length] !== o) { var sm = document.createElement('small'); sm.lang = 'en'; sm.textContent = p.oe[prow.length]; d.querySelector('.nm').appendChild(sm); }
       $('pRows').appendChild(d);
       prow.push({ el: d, bar: d.querySelector('.bar i'), n: d.querySelector('.n'), pc: d.querySelector('.pc'), tch: d.querySelector('.tch'), v: 0 });
     });
@@ -927,14 +947,30 @@ html.pv .ctl,html.pv .setp{display:none!important}
       pollRows(p);
       var pt = p.au === 'team' && S.pollTeam ? S.pollTeam : null;
       $('pRows').classList.toggle('teams', !!pt);
-      $('pK').textContent = (p.au === 'team' ? 'Team poll · ' : p.au === 'pick' ? 'The chosen vote · ' : 'Poll · ') + (p.open ? 'voting open' : 'voting closed');
-      $('pQ').textContent = p.q;
+      $('pK').textContent = (p.au === 'team' ? 'Team poll · ' : p.au === 'pick' ? 'The chosen vote · ' : 'Poll · ') + (p.m > 1 ? 'choose up to ' + p.m + ' · ' : '') + (p.open ? 'voting open' : 'voting closed');
+      var many = p.o.length > 6 || (!!p.oe && p.o.length > 4);   // many answers, or answers with an English line under them
+      $('pRows').classList.toggle('many', many); $('vPoll').classList.toggle('many', many);
+      // the typed answers: only when the host has put them on the screen
+      var ptx = p.x >= 0 && p.sx && S.pollTexts && S.pollTexts.length ? S.pollTexts.slice(0, 14) : null, ptxSig = ptx ? JSON.stringify([p.o[p.x], ptx]) : '';
+      $('pTx').hidden = !ptx;
+      if ($('pTx').getAttribute('data-s') !== ptxSig) {
+        $('pTx').setAttribute('data-s', ptxSig); $('pTx').innerHTML = '';
+        if (ptx) {
+          $('pTx').appendChild(document.createTextNode((p.o[p.x] || 'Other') + ': '));
+          ptx.forEach(function (e, k) {
+            if (k) $('pTx').appendChild(document.createTextNode(' · '));
+            var b = document.createElement('b'); b.textContent = e[0]; $('pTx').appendChild(b);
+            if (e[1] > 1) { var c = document.createElement('i'); c.textContent = e[1]; $('pTx').appendChild(c); }
+          });
+        }
+      }
+      $('pQ').textContent = p.q; $('pQe').textContent = p.qe || '';
       bars(prow, S.pollCounts, S.pollTotal);
       $('pTeams').hidden = !pt;
       if (pt) { prow.forEach(function (r, i) { teamChips(r.tch, pt, i); r.pc.textContent = ''; }); teamStatus($('pTeams'), pt); }
       else prow.forEach(function (r) { if (r.tch.firstChild) { r.tch.innerHTML = ''; r.tch.removeAttribute('data-s'); } });
       var pel = p.au === 'pick' && p.el ? p.el.length : 0;
-      $('pN').textContent = pt ? S.pollTotal + ' of ' + pt.n.length + ' teams answered' : pel ? S.pollTotal + ' of ' + pel + ' chosen voted' : S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes');
+      $('pN').textContent = pt ? S.pollTotal + ' of ' + pt.n.length + ' teams answered' : pel ? S.pollTotal + ' of ' + pel + ' chosen voted' : p.m > 1 ? S.pollTotal + (S.pollTotal === 1 ? ' person voted' : ' people voted') : S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes');
     } else {
       setTotal(S.total);
       bars(C.roles.map(function (r) { return rows[r[0]]; }), C.roles.map(function (r) { return S.counts[r[0]] || 0; }), S.total);

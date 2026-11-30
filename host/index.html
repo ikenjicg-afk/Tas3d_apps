@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'ae4a1cbdaa';</script>
+<script>window.TAS3D_BUILD = 'de2bc23685';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -229,6 +229,13 @@ section.pane{margin-top:24px}
 .preset{padding:14px 0;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;gap:12px;align-items:center}
 .preset p{font-size:17px;line-height:1.3}
 .preset small{display:block;margin-top:4px;color:var(--mute);font-size:13px}
+.preset .no{display:inline-block;min-width:26px;color:var(--orange);font-weight:700;font-variant-numeric:tabular-nums}
+.preset .tg{display:inline-block;margin:6px 6px 0 0;padding:1px 6px;border:1px solid #3a3a38;color:var(--mute);font-size:12px;letter-spacing:.02em}
+.preset .st{display:block;margin-top:6px;font-size:13px;color:var(--mute)}.preset .st:empty{display:none}
+.preset.done p{color:var(--mute)}.preset.done .st{color:var(--fg)}.preset.on .st{color:var(--orange);font-weight:700}
+.ptx{margin-top:12px;padding:10px 12px;background:var(--card);font-size:15px;line-height:1.4}
+.ptx p{color:var(--mute);font-size:13px}.ptx p+p{margin-top:6px}.ptx .l{color:var(--fg);font-size:15px}
+.ptx .btn{margin-top:10px}
 .form{margin-top:12px}
 .form input,.form textarea{display:block;width:100%;margin-top:8px;padding:12px 14px;background:#121211;border:1px solid #2c2c2b;border-radius:0;font-size:17px}
 .form textarea{min-height:150px;resize:vertical;line-height:1.35}
@@ -341,6 +348,7 @@ h2.sec{margin-top:30px;font-size:22px}
       <h2 id="aQ"></h2>
       <div class="rows" id="aRows"></div>
       <div class="tmans" id="aTeams" hidden></div>
+      <div class="ptx" id="aTx" hidden><p id="aTxH"></p><p class="l" id="aTxL"></p><button type="button" class="btn" id="aTxShow"></button></div>
       <p class="hint" id="aN" style="margin-top:10px"></p>
       <div class="b">
         <button type="button" class="btn o" id="aClose">Close voting</button>
@@ -537,9 +545,9 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=9dc2df51"></script>
+<script src="../assets/config.js?v=26eea941"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=55f929b9"></script>
+<script src="../assets/hub.js?v=c65ae34e"></script>
 <script src="../assets/deck.js?v=ef7de7dc"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
@@ -691,13 +699,24 @@ h2.sec{margin-top:30px;font-size:22px}
     twoClick($('reset'), 'Reset', 'Reset everything?', function () { guard('Reset', function () { hub.reset(); if (dc) dc.timer('reset'); }, 'game'); });
 
     // ---- polls
-    C.polls.forEach(function (p) {
-      var d = document.createElement('div'); d.className = 'preset';
-      d.innerHTML = '<div><p></p><small></small></div>';
-      d.querySelector('p').textContent = p[0]; d.querySelector('small').textContent = p[1].join(' · ');
+    // numbered in the order of the day (config.js); each says whether it has been asked in this round and how many voted
+    C.polls.forEach(function (p, k) {
+      var w = p[2] || {};
+      var d = document.createElement('div'); d.className = 'preset'; d.setAttribute('data-q', p[0]);
+      d.innerHTML = '<div><p><span class="no"></span><span class="q"></span></p><small></small><span class="tags"></span><span class="st"></span></div>';
+      d.querySelector('.no').textContent = (k + 1) + '.'; d.querySelector('.q').textContent = p[0];
+      d.querySelector('small').textContent = p[1].map(function (o, i) { return i === w.x ? o + ' (typed)' : o; }).join(' · ');
+      [w.m > 1 ? 'Choose up to ' + w.m : '', w.x >= 0 ? 'Guests can type' : '', w.by ? 'Slide of ' + w.by : ''].forEach(function (t) {
+        if (!t) return; var g = document.createElement('span'); g.className = 'tg'; g.textContent = t; d.querySelector('.tags').appendChild(g);
+      });
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn o'; b.textContent = 'Start';
-      b.addEventListener('click', function () { if (!audOk()) return; guard('Start poll', function () { if (hub.startPoll(p[0], p[1].slice(), aud)) window.scrollTo(0, 0); else render(); }); });
+      b.addEventListener('click', function () { if (!audOk()) return; guard('Start poll', function () { if (hub.startPoll(p[0], p[1].slice(), aud, { m: w.m, x: w.x, xp: w.xp, qe: w.en ? w.en[0] : '', oe: w.en ? w.en[1].slice() : null })) window.scrollTo(0, 0); else render(); }); });
       d.appendChild(b); $('presets').appendChild(d);
+    });
+    // the typed answers of the open poll: the host sees them first; on the screen only when the host puts them there
+    $('aTxShow').addEventListener('click', function () {
+      var on = !(S.now && S.now.sx);
+      if (on) guard('Show the typed answers on the screen', function () { hub.showTexts(true); }); else hub.showTexts(false);
     });
     function newOpts() { return $('nO').value.split('\n').map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); }
     function checkNew() {
@@ -1245,7 +1264,7 @@ h2.sec{margin-top:30px;font-size:22px}
       $('tP').hidden = !p; $('tP').textContent = p ? (p.open ? 'Live' : 'Closed') : ''; $('tP').classList.toggle('hot', !!(p && p.open));
       if (p) {
         var who = p.au === 'team' ? 'Teams only · ' : p.au === 'pick' ? 'The chosen only · ' : '';
-        $('aK').textContent = (p.re ? 'Asked again · ' : '') + who + (p.open ? (p.au === 'team' ? 'Voting open — the captains vote now' : p.au === 'pick' ? 'Voting open — on the chosen phones' : 'Voting open — on every phone now') : 'Voting closed');
+        $('aK').textContent = (p.re ? 'Asked again · ' : '') + who + (p.m > 1 ? 'Choose up to ' + p.m + ' · ' : '') + (p.open ? (p.au === 'team' ? 'Voting open — the captains vote now' : p.au === 'pick' ? 'Voting open — on the chosen phones' : 'Voting open — on every phone now') : 'Voting closed');
         $('aQ').textContent = p.q;
         var rows = $('aRows');
         if (rows.getAttribute('data-p') !== p.id) {
@@ -1274,8 +1293,17 @@ h2.sec{margin-top:30px;font-size:22px}
             });
           }
         }
+        // what the guests typed (the option with a typed answer)
+        var txs = S.pollTexts || [];
+        $('aTx').hidden = !(p.x >= 0);
+        if (p.x >= 0) {
+          $('aTxH').textContent = 'Typed under “' + (p.o[p.x] || '') + '”' + (p.sx ? ' · on the screen' : ' · only here — not on the screen');
+          $('aTxL').textContent = txs.length ? txs.map(function (e) { return e[0] + (e[1] > 1 ? ' ' + e[1] : ''); }).join(' · ') : 'Nothing typed yet.';
+          $('aTxShow').textContent = p.sx ? 'Take them off the screen' : 'Show them on the screen';
+          $('aTxShow').className = 'btn' + (p.sx ? '' : ' o');
+        }
         var vn = hub.voters(), vcount = vn ? Object.keys(vn).length : 0;
-        $('aN').textContent = (pt ? S.pollTotal + ' of ' + pt.n.length + ' teams answered' : p.au === 'pick' ? S.pollTotal + ' of ' + vcount + ' chosen voted' : S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes')) + (S.cfg.scene === 'poll' ? ' · the results are on the screen' : '');
+        $('aN').textContent = (pt ? S.pollTotal + ' of ' + pt.n.length + ' teams answered' : p.au === 'pick' ? S.pollTotal + ' of ' + vcount + ' chosen voted' : p.m > 1 ? S.pollTotal + (S.pollTotal === 1 ? ' person voted' : ' people voted') + ' (each up to ' + p.m + ' answers)' : S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes')) + (S.cfg.scene === 'poll' ? ' · the results are on the screen' : '');
         $('aClose').textContent = p.open ? 'Close voting' : 'Reopen voting';
       }
 
@@ -1428,7 +1456,16 @@ h2.sec{margin-top:30px;font-size:22px}
       $('aShift').hidden = !are;
       $('aShift').textContent = are && S.cfg.scene === 'shift' && S.cfg.cmp === are ? 'Change is on the screen · back to the poll' : 'Show the change';
 
-      // all polls of this round on the screen at once
+      // the ready-made polls: asked already in this round? (the latest poll with the same question)
+      var phAll = hub.allPolls(true);
+      document.querySelectorAll('#presets .preset').forEach(function (d) {
+        var q = d.getAttribute('data-q'), last = null;
+        phAll.forEach(function (x) { if (x.q === q && (!last || x.at > last.at)) last = x; });
+        var onNow = !!(S.now && S.now.k === 'poll' && S.now.q === q), t = onNow ? (S.now.open ? 'On now' : 'On now · voting closed') : last ? (last.total ? 'Done · ' + last.total + (last.total === 1 ? ' vote' : ' votes') : 'Asked · nobody voted') : '';
+        var st = d.querySelector('.st'); if (st.textContent !== t) st.textContent = t;
+        d.classList.toggle('on', onNow); d.classList.toggle('done', !onNow && !!(last && last.total));
+      });
+      // all polls of this round on the screen at once (a poll nobody voted in is left out)
       var alln = hub.allPolls().length;
       $('allN').textContent = alln ? alln + (alln === 1 ? ' poll so far' : ' polls so far') : 'No polls yet';
       $('allShow').disabled = !alln && S.cfg.scene !== 'polls';
