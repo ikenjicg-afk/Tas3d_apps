@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '6976a64f5e';</script>
+<script>window.TAS3D_BUILD = '9524554798';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -125,7 +125,9 @@ h1{margin-top:10px;font-size:clamp(56px,17vw,112px);line-height:.9;letter-spacin
 .res{margin-top:22px;border-top:1px solid var(--rule)}
 .res div{padding:12px 0;border-bottom:1px solid var(--rule)}
 .res div p{display:flex;justify-content:space-between;gap:12px;font-size:18px}
-.res div p span:last-child{color:var(--mute);font-variant-numeric:tabular-nums}
+.res div p span:last-child{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.res div p span:last-child strong{color:var(--fg);font-size:22px;font-weight:700}
+.res div p span:last-child small{font-size:14px}
 .res div.my p span:first-child{color:var(--orange)}
 .res i{display:block;margin-top:8px;height:8px;background:#232322}
 .res i b{display:block;height:100%;width:0;background:var(--fg);transition:width .8s cubic-bezier(.2,.8,.2,1)}
@@ -157,8 +159,13 @@ body.remote .hostlink{padding-bottom:calc(var(--tabh) + 18px + env(safe-area-ins
 .chosen .kick{color:var(--orange)}
 .chc{margin-top:28px;width:min(78vw,340px);aspect-ratio:1;border-radius:50%;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;animation:chpulse 1.6s ease-out infinite}
 .chc span{max-width:78%;font-size:clamp(32px,10.5vw,48px);font-weight:700;line-height:1.02;letter-spacing:.02em;text-transform:uppercase}
-@keyframes chpulse{0%{box-shadow:0 0 0 0 rgba(240,85,42,.6)}100%{box-shadow:0 0 0 36px rgba(240,85,42,0)}}
+@keyframes chpulse{0%{box-shadow:0 0 0 0 var(--ring,rgba(240,85,42,.6))}100%{box-shadow:0 0 0 36px var(--ring0,rgba(240,85,42,0))}}
 @media (prefers-reduced-motion:reduce){.chc{animation:none}}
+.chosen .chs{margin-top:22px;max-width:320px;font-size:17px;line-height:1.35;color:var(--fg)}
+.chosen .chs[hidden]{display:none}
+.teambar{margin-top:10px;padding:10px 14px;background:var(--tc,#888);color:#fff;font-size:15px;line-height:1.3}
+.teambar b{font-size:18px;letter-spacing:.04em;text-transform:uppercase;margin-right:6px}
+.teambar[hidden]{display:none}
 .chosen .cx{margin-top:44px;background:none;border:0;padding:10px 0;color:var(--mute);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 
 /* ---------- the programme of the day (third tab) ---------- */
@@ -298,6 +305,7 @@ button.pgi:active{background:#171716}
   <section id="remote" hidden>
     <p class="thanks" id="thanks" tabindex="-1">Thank you!</p>
     <p class="me"><span>Checked in · <b id="myrole"></b></span><span id="count"></span></p>
+    <p class="teambar" id="teambar" hidden><b id="teamN"></b><span id="teamT"></span></p>
     <button type="button" class="pollbar gamebar" id="quizbar" hidden><span><b>Quiz</b><span id="quizbarT">Render or photo?</span></span><span>→</span></button>
     <button type="button" class="pollbar gamebar" id="gamebar" hidden><span><b>The opening game</b><span id="gamebarT">Render TAS3D with the whole hall</span></span><span>→</span></button>
     <button type="button" class="pollbar" id="pollbar" hidden><span><b id="pollbarK">Poll · vote now</b><span id="pollbarQ"></span></span><span>→</span></button>
@@ -410,8 +418,9 @@ button.pgi:active{background:#171716}
   </div>
 </div>
 <div class="chosen" id="chosen" role="alertdialog" aria-modal="true" aria-labelledby="chT" hidden>
-  <p class="kick">TAS3D 2026</p>
-  <div class="chc"><span id="chT">You are chosen!</span></div>
+  <p class="kick" id="chK">TAS3D 2026</p>
+  <div class="chc" id="chC"><span id="chT">You are chosen!</span></div>
+  <p class="chs" id="chS" hidden></p>
   <button type="button" class="cx" id="chX">Close</button>
 </div>
 <div class="phv phc" id="phc" hidden role="dialog" aria-modal="true" aria-labelledby="phcH">
@@ -430,7 +439,7 @@ button.pgi:active{background:#171716}
   <button type="button" role="tab" id="tab-prog" aria-controls="pane-prog" aria-selected="false">Programme</button>
   <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
 </nav>
-<script src="../assets/config.js?v=09c2844d"></script>
+<script src="../assets/config.js?v=446e0a58"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -565,6 +574,7 @@ button.pgi:active{background:#171716}
     else if (t === C.base + '/pr') onPR(text);
     else if (t === C.base + '/cfg') onCfg(text);
     else if (t === C.base + '/pick') onPick(text);
+    else if (t === C.base + '/team') onTeam(text);
     else if (t === C.base + '/who') onWho(text);
     else if (t === C.base + '/quiz') onQuiz(text, kept);
     else if (t === C.base + '/qw') onQW(text);
@@ -665,20 +675,55 @@ button.pgi:active{background:#171716}
     pk = { id: String(d.id || ''), at: +d.at, w: Array.isArray(d.w) ? d.w : [], g: d.g != null ? String(d.g) : '' };
     pickUi();
   }
-  function isChosen() {
-    return !!(pk.id && st.role && st.sent && pk.w.indexOf(st.id) >= 0 && st.pkx !== pk.id &&
+  function chosenNow() {
+    return !!(pk.id && st.role && st.sent && pk.w.indexOf(st.id) >= 0 &&
       (!pk.g || !st.round || pk.g === st.round) && Date.now() - pk.at < 3 * 3600000);   // not a choice left from hours ago
   }
+  function isChosen() { return chosenNow() && st.pkx !== pk.id; }
+  // ---- the teams of the chosen (host: Random → Teams): this phone's team, and whether it is the captain (who votes for
+  // the team in a team poll). A new team (or becoming captain) shows the big circle again, in the team's colour.
+  var tm = { id: '', at: 0, pick: '', n: [], m: [], cap: [] };
+  function onTeam(text) {
+    var d = null; try { d = JSON.parse(text); } catch (e) {}
+    if (!d || !(+d.at > tm.at)) return;
+    tm = { id: String(d.id || ''), at: +d.at, pick: String(d.pick || ''), n: Array.isArray(d.n) ? d.n.map(String) : [], m: Array.isArray(d.m) ? d.m : [], cap: Array.isArray(d.cap) ? d.cap : [] };
+    pickUi(); render();
+  }
+  function myTeam() {
+    if (!tm.id || !st.id || !chosenNow() || (tm.pick && tm.pick !== pk.id)) return -1;
+    for (var k = 0; k < tm.m.length; k++) if (Array.isArray(tm.m[k]) && tm.m[k].indexOf(st.id) >= 0) return k;
+    return -1;
+  }
+  function isCaptain() { var k = myTeam(); return k >= 0 && tm.cap[k] === st.id; }
+  // which team and role this phone has: the circle shows again only when that changes (a new name: just the bar and the circle text)
+  function teamKey() { var k = myTeam(); return k >= 0 ? tm.id + ':' + k + ':' + (isCaptain() ? 'c' : 'm') : ''; }
+  function teamColor(k) { return (C.teamColors || [])[k] || '#f05a28'; }
   function pickUi() {
-    var on = isChosen();
-    if (on && $('chosen').hidden) { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+    var k = myTeam(), tkey = teamKey(), teamNew = k >= 0 && st.tmx !== tkey;
+    var on = isChosen() || teamNew;
+    if (on && ($('chosen').hidden || $('chosen').getAttribute('data-t') !== tkey)) { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([200, 100, 200]); } catch (e) {} }
+    $('chosen').setAttribute('data-t', tkey);
+    $('chK').textContent = k >= 0 ? 'You are in the team' : 'TAS3D 2026';
+    $('chT').textContent = k >= 0 ? tm.n[k] || 'Team ' + (k + 1) : 'You are chosen!';
+    $('chC').style.background = k >= 0 ? teamColor(k) : '';
+    var rgb = k >= 0 && /^#[0-9a-f]{6}$/i.test(teamColor(k)) ? [1, 3, 5].map(function (j) { return parseInt(teamColor(k).substr(j, 2), 16); }).join(',') : '';
+    $('chC').style.setProperty('--ring', rgb ? 'rgba(' + rgb + ',.6)' : ''); $('chC').style.setProperty('--ring0', rgb ? 'rgba(' + rgb + ',0)' : '');
+    $('chS').hidden = k < 0;
+    $('chS').textContent = k < 0 ? '' : isCaptain() ? 'You are the captain: in a poll for the teams, only you vote for your team.' : 'Find your team. In a poll for the teams, your captain votes for the team.';
+    $('teambar').hidden = k < 0;
+    if (k >= 0) {
+      $('teambar').style.setProperty('--tc', teamColor(k));
+      $('teamN').textContent = tm.n[k] || 'Team ' + (k + 1);
+      $('teamT').textContent = isCaptain() ? 'You are the captain · you vote for the team' : 'Your captain votes for the team';
+    }
     $('chosen').hidden = !on;
-    if (on && pkTold !== pk.id && live && live.ok && !document.hidden) {
+    // "I have it": also when the circle was closed or a poll pushed it aside — the host must not count this phone as silent
+    if (chosenNow() && pkTold !== pk.id && live && live.ok && !document.hidden) {
       var id = pk.id; pkTold = id;
       live.publish(C.base + '/pk/' + id + '/' + st.id, '1', { qos: 1 }).catch(function () { if (pkTold === id) pkTold = ''; });
     }
   }
-  $('chX').addEventListener('click', function () { st.pkx = pk.id; save(); pickUi(); });
+  $('chX').addEventListener('click', function () { st.pkx = pk.id; st.tmx = teamKey(); save(); pickUi(); });
 
   // ---- kept messages (check-in, questions) go to every broker at once; done when one of them confirms
   function sendKept(topic, build) {
@@ -760,7 +805,7 @@ button.pgi:active{background:#171716}
     clearTimeout(liveT);
     var url = C.brokers[liveIdx % C.brokers.length], c, was = false;
     c = live = new TasMQ(url, {
-      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); conn(); quizSend(); gameFlush(true); pickUi(); },
+      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/team', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); conn(); quizSend(); gameFlush(true); pickUi(); },
       onMessage: onMsg,
       onClose: function () {
         if (live !== c) return;
@@ -925,7 +970,8 @@ button.pgi:active{background:#171716}
     if (poll && at < poll.at) return;                  // an older state from a broker that missed a change
     if (d.k === 'poll' && d.id && Array.isArray(d.o)) {
       var fresh2 = !poll || poll.k !== 'poll' || poll.id !== String(d.id);
-      poll = { k: 'poll', id: String(d.id), q: String(d.q || ''), o: d.o.map(String).slice(0, 6), open: !!d.open, at: at, re: !!d.re };   // re: the same question asked again
+      poll = { k: 'poll', id: String(d.id), q: String(d.q || ''), o: d.o.map(String).slice(0, 6), open: !!d.open, at: at, re: !!d.re,   // re: the same question asked again
+        au: d.au === 'pick' || d.au === 'team' ? d.au : 'all', pk: String(d.pk || ''), el: Array.isArray(d.el) ? d.el : [], tm: String(d.tm || ''), cp: Array.isArray(d.cp) ? d.cp : [], tn: Array.isArray(d.tn) ? d.tn.map(String) : [] };
       if (fresh2) { vpick = -1; if (pr && pr.id !== poll.id) pr = null; }
     } else { poll = { k: 'none', at: at }; sheetOpen = false; }
     maybePop();
@@ -935,27 +981,43 @@ button.pgi:active{background:#171716}
   function onPR(text) {
     var d = json(text);
     if (!d || !Array.isArray(d.n)) return;
-    pr = { id: String(d.id), n: d.n.map(function (v) { return +v || 0; }), total: +d.total || 0 };
+    pr = { id: String(d.id), n: d.n.map(function (v) { return +v || 0; }), total: +d.total || 0, tv: Array.isArray(d.tv) ? d.tv.map(function (v) { return v | 0; }) : null };
     renderPoll();
+  }
+  // who sees the poll here: 'vote' (this phone votes), 'see' (a team member: the question, the captain votes) or ''
+  // (a poll for others: the chosen guests or the teams). The screen counts only the right votes anyway.
+  function pollMine() {
+    if (!poll || poll.k !== 'poll') return '';
+    if (poll.au === 'pick') return poll.el.indexOf(st.id) >= 0 || (pk.id && pk.id === poll.pk && chosenNow()) ? 'vote' : '';
+    if (poll.au === 'team') {
+      if (tm.id && tm.id === poll.tm) { var k = myTeam(); return k < 0 ? '' : isCaptain() ? 'vote' : 'see'; }
+      return poll.cp.indexOf(st.id) >= 0 ? 'vote' : '';
+    }
+    return 'vote';
   }
   // a new open poll pops up by itself, once — also for a guest who checks in while it is on
   function maybePop() {
-    if (poll && poll.k === 'poll' && st.sent && poll.open && !voted() && seenPoll !== poll.id) { seenPoll = poll.id; sheetOpen = true; vibe(); }
+    if (poll && poll.k === 'poll' && st.sent && poll.open && !voted() && pollMine() && seenPoll !== poll.id) {
+      seenPoll = poll.id; sheetOpen = true; vibe();
+      // the big "chosen" circle steps aside for the poll (a captain must see it)
+      if (!$('chosen').hidden) { st.pkx = pk.id; st.tmx = teamKey(); save(); pickUi(); }
+    }
   }
   function voted() { return poll && poll.k === 'poll' && st.votes && st.votes.hasOwnProperty(poll.id); }
   function vibe() { try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch (e) {} }
   function renderPoll() {
-    var has = poll && poll.k === 'poll', v = has && voted(), sending = has && vbusy;
+    var mine = pollMine(), has = !!mine, v = has && voted(), sending = has && vbusy, see = mine === 'see';
+    var tk = see ? myTeam() : -1, tans = see && pr && pr.id === poll.id && pr.tv && pr.tv[tk] >= 0 ? pr.tv[tk] : -1;
     var bar = $('pollbar');
-    bar.hidden = !(view === 'remote' && has && !sheetOpen && (poll.open || v));
-    $('pollbarK').textContent = !has ? '' : v || !poll.open ? 'Poll · see the results' : 'Poll · vote now';
+    bar.hidden = !(view === 'remote' && has && !sheetOpen && (poll.open || v || see));
+    $('pollbarK').textContent = !has ? '' : see ? (tans >= 0 || !poll.open ? 'Team poll · see the answer' : 'Team poll · your captain votes') : v || !poll.open ? 'Poll · see the results' : 'Poll · vote now';
     $('pollbarQ').textContent = has ? poll.q : '';
     $('sheet').hidden = !(view === 'remote' && has && sheetOpen);
     lockScroll();
     if (!has) return;
-    $('pollK').textContent = (poll.re ? 'Once more · ' : 'Poll · ') + (poll.open ? 'voting open' : 'voting closed');
+    $('pollK').textContent = (poll.re ? 'Once more · ' : poll.au === 'team' ? 'Team poll · ' : poll.au === 'pick' ? 'For the chosen · ' : 'Poll · ') + (poll.open ? 'voting open' : 'voting closed');
     $('pollQ').textContent = poll.q;
-    var canVote = poll.open && !v;
+    var canVote = poll.open && !v && mine === 'vote';
     // options
     var box2 = $('pollOpts');
     if (box2.getAttribute('data-p') !== poll.id) {
@@ -965,27 +1027,30 @@ button.pgi:active{background:#171716}
         b.type = 'button'; b.className = 'role'; b.setAttribute('data-i', i); b.setAttribute('aria-pressed', 'false');
         b.innerHTML = '<span class="nm"></span><span class="rd" aria-hidden="true"></span>';
         b.querySelector('.nm').textContent = o;
-        b.addEventListener('click', function () { if (vbusy || voted() || !poll.open) return; vpick = i; renderPoll(); });
+        b.addEventListener('click', function () { if (vbusy || voted() || !poll.open || pollMine() !== 'vote') return; vpick = i; renderPoll(); });
         box2.appendChild(b);
       });
     }
-    box2.hidden = !canVote && !sending;
+    box2.hidden = !canVote && !sending && !(see && poll.open && tans < 0);   // a team member sees the answers to talk them over
     box2.querySelectorAll('.role').forEach(function (b) {
       var on = +b.getAttribute('data-i') === vpick;
-      b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = sending;
+      b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = sending || see;
     });
     $('pollGo').hidden = !canVote && !sending;
     var ok = $('pollOk');
     ok.disabled = vpick < 0 || sending; ok.classList.toggle('wait', sending);
     $('pollOkT').textContent = sending ? 'Sending…' : 'Vote';
     // results after voting or when voting is closed
-    var showRes = v || !poll.open, res = $('pollRes');
+    var showRes = v || !poll.open || tans >= 0, res = $('pollRes');
     res.hidden = !showRes;
-    var note = '';
-    if (v) note = 'Thank you! Your vote: ' + (poll.o[st.votes[poll.id]] || '') + '.';
+    var note = '', tname = tk >= 0 ? tm.n[tk] || 'your team' : '';
+    if (v) note = (poll.au === 'team' ? 'Thank you, captain! Your team’s answer: ' : 'Thank you! Your vote: ') + (poll.o[st.votes[poll.id]] || '') + '.';
+    else if (see && tans >= 0) note = tname + ' answered: ' + (poll.o[tans] || '') + '.';
+    else if (see && poll.open) note = 'Your captain votes for ' + tname + '. Talk it over together!';
     else if (!poll.open) note = 'Voting is closed.';
     if (showRes) {
       var n = pr && pr.id === poll.id ? pr.n : null, tot = pr && pr.id === poll.id ? pr.total : 0, max = 0;
+      var ptv = poll.au === 'team' && pr && pr.id === poll.id && Array.isArray(pr.tv) ? pr.tv : null, ptn = tm.id && tm.id === poll.tm ? tm.n : poll.tn || [];
       if (n) n.forEach(function (x) { if (x > max) max = x; });
       if (res.getAttribute('data-p') !== poll.id) {
         res.setAttribute('data-p', poll.id); res.innerHTML = '';
@@ -993,18 +1058,22 @@ button.pgi:active{background:#171716}
       }
       res.querySelectorAll('div').forEach(function (d, i) {
         var c = n ? n[i] || 0 : 0;
-        d.querySelectorAll('span')[1].textContent = n ? c + ' · ' + (tot ? Math.round(c / tot * 100) : 0) + '%' : '';
+        // people first, big; the percent small (a team poll: which teams chose it)
+        var sp = d.querySelectorAll('span')[1], tch = '';
+        if (n && ptv) ptv.forEach(function (a, k) { if (a === i) tch += (tch ? ', ' : '') + (ptn[k] || 'Team ' + (k + 1)); });
+        sp.innerHTML = n ? '<strong></strong><small></small>' : '';
+        if (n) { sp.firstChild.textContent = c; sp.lastChild.textContent = ptv ? (tch ? ' · ' + tch : '') : ' · ' + (tot ? Math.round(c / tot * 100) : 0) + '%'; }
         d.querySelector('b').style.width = (max ? c / max * 100 : 0) + '%';
         d.classList.toggle('lead', !!n && max > 0 && c === max);
         d.classList.toggle('my', v && st.votes[poll.id] === i);      // not 'mine': that class is the list of own questions
       });
-      if (n) note += (note ? ' ' : '') + tot + (tot === 1 ? ' vote' : ' votes') + ' so far.';
+      if (n) note += (note ? ' ' : '') + (poll.au === 'team' ? tot + ' of ' + (pr.tv ? pr.tv.length : poll.cp.length) + ' teams answered.' : tot + (tot === 1 ? ' vote' : ' votes') + ' so far.');
     }
     $('pollNote').textContent = note;
     $('pollClose').textContent = canVote ? 'Not now' : 'Back to the remote';
   }
   $('pollOk').addEventListener('click', function () {
-    if (vpick < 0 || vbusy || voted() || !poll || !poll.open) return;
+    if (vpick < 0 || vbusy || voted() || !poll || !poll.open || pollMine() !== 'vote') return;
     vattempt = 0; vote(poll.id, vpick);
   });
   function vote(pid, o) {

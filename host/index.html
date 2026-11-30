@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '6976a64f5e';</script>
+<script>window.TAS3D_BUILD = '9524554798';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -155,6 +155,20 @@ h2.sec.first{margin-top:6px}
 .rnd input{min-height:58px;padding:0 16px;background:var(--card);border:1px solid #2c2c2b;border-radius:0;color:var(--fg);font:inherit;font-size:28px;font-variant-numeric:tabular-nums}
 .rnd input:focus{outline:none;border-color:var(--orange)}
 .rnd .btn{min-width:8.5em}
+/* the teams of the chosen, and who votes in a poll */
+.seg.k3{grid-template-columns:repeat(3,1fr)}
+.seg button .c{font-weight:400;opacity:.85}
+.tmnames{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tmnames input,.tmrow input{min-height:44px;padding:0 12px;background:var(--card);border:1px solid #2c2c2b;color:var(--fg);font:inherit;font-size:16px;min-width:0;width:100%}
+.tmnames input:focus,.tmrow input:focus{outline:none;border-color:var(--orange)}
+.tmrow{margin-top:10px;padding:10px 12px;background:var(--card);border-left:6px solid var(--tc,#888);display:grid;gap:8px}
+.tmrow p{grid-column:1 / -1;color:var(--mute);font-size:13px}
+.tmrow p b{color:var(--fg)}
+#tmList:not(:empty){margin-bottom:12px}
+.tmans{margin-top:10px;display:grid;gap:6px}
+.tmans div{padding:8px 12px;background:var(--card);border-left:6px solid var(--tc,#888);font-size:15px;display:flex;justify-content:space-between;gap:10px}
+.tmans div span:last-child{color:var(--mute)}
+.tmans div.ok span:last-child{color:var(--fg);font-weight:700}
 .spkqr{margin-top:12px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:center}
 .spkqr .qrb{background:#fff;padding:6px;line-height:0;cursor:zoom-in}
 .spkqr .qrb svg{width:100%;height:auto}
@@ -191,7 +205,9 @@ section.pane{margin-top:24px}
 .big{font-size:clamp(64px,18vw,140px);line-height:.85;letter-spacing:-.02em}
 .rows{margin-top:20px;border-top:1px solid var(--rule)}
 .rows div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
-.rows div span:nth-child(2){color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
+.rows div span:nth-child(2){color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.rows div span:nth-child(2) strong{color:var(--fg);font-size:20px;font-weight:700}
+.rows div span:nth-child(2) small{font-size:13px}
 .rows div i{grid-column:1/-1;height:6px;background:#232322}
 .rows div i b{display:block;height:100%;width:0;background:var(--fg);transition:width .8s}
 .rows div.lead i b{background:var(--orange)}
@@ -321,6 +337,7 @@ h2.sec{margin-top:30px;font-size:22px}
       <p class="kick" id="aK"></p>
       <h2 id="aQ"></h2>
       <div class="rows" id="aRows"></div>
+      <div class="tmans" id="aTeams" hidden></div>
       <p class="hint" id="aN" style="margin-top:10px"></p>
       <div class="b">
         <button type="button" class="btn o" id="aClose">Close voting</button>
@@ -332,6 +349,9 @@ h2.sec{margin-top:30px;font-size:22px}
       <p><b id="allN"></b></p>
       <button type="button" class="btn o" id="allShow" aria-pressed="false">All results on the screen</button>
     </div>
+    <h2 class="sec">Who votes</h2>
+    <div class="seg k3" id="aud"><button type="button" data-a="all" aria-pressed="true">Everyone</button><button type="button" data-a="pick" aria-pressed="false">Chosen <span class="c"></span></button><button type="button" data-a="team" aria-pressed="false">Teams <span class="c"></span></button></div>
+    <p class="hint" id="audHint" style="margin-top:8px"></p>
     <h2 class="sec">Ready-made polls</h2>
     <div id="presets"></div>
     <h2 class="sec">New poll</h2>
@@ -488,6 +508,17 @@ h2.sec{margin-top:30px;font-size:22px}
     </form>
     <p class="hint" id="rndSt"></p>
     <div class="b" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="rndRe" hidden></button><button type="button" class="btn" id="rndOff" hidden>Clear</button></div>
+    <div id="tmBox" hidden>
+      <h2 class="sec">Teams</h2>
+      <p class="hint" id="tmHint">Split the chosen into teams, as even as can be. Each team gets a captain at random: in a poll for the teams only the captains vote, one vote per team.</p>
+      <div id="tmNew">
+        <div class="seg k3" id="tmK"><button type="button" data-k="2" aria-pressed="true">2 teams</button><button type="button" data-k="3" aria-pressed="false">3 teams</button><button type="button" data-k="4" aria-pressed="false">4 teams</button></div>
+        <div class="tmnames" id="tmNames"></div>
+        <div class="b"><button type="button" class="btn o" id="tmGo">Split into teams</button></div>
+      </div>
+      <div id="tmList"></div>
+      <div class="b" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn o" id="tmSave" hidden>Save the names</button><button type="button" class="btn" id="tmAgain" hidden>Split again</button><button type="button" class="btn" id="tmOff" hidden>Clear the teams</button></div>
+    </div>
   </section>
 
   <div class="bigqr" id="bigQr" hidden role="dialog" aria-label="Speakers' QR code"><div class="qrb" id="bigQrQ"></div><p>Speakers: scan with the camera</p><button type="button" class="btn" id="bigQrX">Close</button></div>
@@ -503,9 +534,9 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=09c2844d"></script>
+<script src="../assets/config.js?v=446e0a58"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
-<script src="../assets/hub.js?v=e74488bc"></script>
+<script src="../assets/hub.js?v=38bff7c6"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
@@ -661,26 +692,49 @@ h2.sec{margin-top:30px;font-size:22px}
       d.innerHTML = '<div><p></p><small></small></div>';
       d.querySelector('p').textContent = p[0]; d.querySelector('small').textContent = p[1].join(' · ');
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn o'; b.textContent = 'Start';
-      b.addEventListener('click', function () { guard('Start poll', function () { hub.startPoll(p[0], p[1].slice()); window.scrollTo(0, 0); }); });
+      b.addEventListener('click', function () { if (!audOk()) return; guard('Start poll', function () { if (hub.startPoll(p[0], p[1].slice(), aud)) window.scrollTo(0, 0); else render(); }); });
       d.appendChild(b); $('presets').appendChild(d);
     });
     function newOpts() { return $('nO').value.split('\n').map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); }
     function checkNew() {
       var o = newOpts(), q = $('nQ').value.trim();
-      $('nStart').disabled = !q || o.length < 2 || o.length > 6;
+      $('nStart').disabled = !q || o.length < 2 || o.length > 6 || !audAvail();
       $('nHint').textContent = o.length > 6 ? 'At most 6 answers.' : o.length ? o.length + ' answers' : '';
     }
     $('nQ').addEventListener('input', checkNew); $('nO').addEventListener('input', checkNew);
     $('nStart').addEventListener('click', function () {
       var o = newOpts(), q = $('nQ').value.trim();
       if (!q || o.length < 2 || o.length > 6) return;
-      guard('Start poll', function () { hub.startPoll(q.slice(0, 140), o); $('nQ').value = ''; $('nO').value = ''; checkNew(); window.scrollTo(0, 0); });
+      if (!audOk()) return;
+      guard('Start poll', function () { if (!hub.startPoll(q.slice(0, 140), o, aud)) return render(); $('nQ').value = ''; $('nO').value = ''; checkNew(); window.scrollTo(0, 0); });
     });
     $('aClose').addEventListener('click', function () { if (S.now && S.now.open) hub.closePoll(); else hub.reopenPoll(); });
+    // who votes in the next poll: everyone, the chosen guests (Random) or the teams' captains (Random → Teams)
+    var aud = 'all';
+    // a poll for the chosen or the teams does not start while there are none: the choice stays, the Start buttons wait
+    function audAvail() { return aud === 'all' || !!hub.audience(aud); }
+    function audOk() { if (audAvail()) return true; render(); return false; }
+    document.querySelectorAll('#aud button').forEach(function (b) {
+      b.addEventListener('click', function () { if (b.disabled) return; aud = b.getAttribute('data-a'); checkNew(); render(); });
+    });
+    // ---- the teams (Random tab)
+    var tmK = 2;
+    function tmNamesNow(k, from) {
+      var out = [], ins = document.querySelectorAll(from + ' input');
+      for (var i = 0; i < k; i++) out.push(ins[i] ? ins[i].value.trim() : '');
+      return out;
+    }
+    document.querySelectorAll('#tmK button').forEach(function (b) {
+      b.addEventListener('click', function () { if (b.disabled) return; tmK = +b.getAttribute('data-k'); render(); });
+    });
+    $('tmGo').addEventListener('click', function () { hub.makeTeams(tmK, tmNamesNow(tmK, '#tmNames')); render(); });
+    twoClick($('tmAgain'), 'Split again', 'New teams for sure?', function () { var t = S.team; hub.makeTeams(t.m.length, tmNamesNow(t.m.length, '#tmList')); render(); });
+    $('tmSave').addEventListener('click', function () { hub.nameTeams(tmNamesNow(S.team.m.length, '#tmList')); $('tmSave').hidden = true; render(); });
+    twoClick($('tmOff'), 'Clear the teams', 'Clear for sure?', function () { hub.clearTeams(); render(); });
     twoClick($('aEnd'), 'End poll', 'End for sure?', function () { hub.endPoll(); });
 
     // ---- what the screen shows
-    document.querySelectorAll('.seg button').forEach(function (b) {
+    document.querySelectorAll('.seg button[data-s]').forEach(function (b) {
       b.addEventListener('click', function () {
         var sc = b.getAttribute('data-s');
         if (sc === S.cfg.scene) return;
@@ -1114,6 +1168,11 @@ h2.sec{margin-top:30px;font-size:22px}
       return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
+    // people first and big, the percent small after them
+    function numPc(sp, v, tot) {
+      if (!sp.firstChild || sp.firstChild.tagName !== 'STRONG') sp.innerHTML = '<strong></strong><small></small>';
+      sp.firstChild.textContent = v; sp.lastChild.textContent = ' · ' + (tot ? Math.round(v / tot * 100) : 0) + '%';
+    }
     function render() {
       var n = hub.up();
       $('live').classList.toggle('off', !n);
@@ -1143,7 +1202,7 @@ h2.sec{margin-top:30px;font-size:22px}
       // A screen from before that does not ask so often: it is told "look now" every 5 s while the versions differ.
       if (old && dc && Date.now() - nudgeAt > 5000) { nudgeAt = Date.now(); dc.cmd('upd'); }
       st.textContent = on ? (noSnd ? 'Screen: no sound — click on it' : nScr > 1 ? nScr + ' screens are open' : noFc ? 'Screen: click on it (clicker)' : 'Screen: on') : Date.now() - opened < 12000 ? 'Screen: checking…' : 'Screen: off';
-      document.querySelectorAll('.seg button').forEach(function (b) {
+      document.querySelectorAll('.seg button[data-s]').forEach(function (b) {
         var sc = b.getAttribute('data-s');
         b.setAttribute('aria-pressed', S.cfg.scene === sc ? 'true' : 'false');
         b.disabled = (sc === 'poll' && !hasPoll) || (sc === 'slides' && !S.cfg.deck);
@@ -1171,7 +1230,7 @@ h2.sec{margin-top:30px;font-size:22px}
       var max = 0; C.roles.forEach(function (r) { max = Math.max(max, S.counts[r[0]] || 0); });
       C.roles.forEach(function (r) {
         var v = S.counts[r[0]] || 0, d = roleRows[r[0]];
-        d.querySelectorAll('span')[1].textContent = v + ' · ' + (S.total ? Math.round(v / S.total * 100) : 0) + '%';
+        numPc(d.querySelectorAll('span')[1], v, S.total);
         d.querySelector('b').style.width = (max ? v / max * 100 : 0) + '%';
         d.classList.toggle('lead', max > 0 && v === max);
       });
@@ -1181,7 +1240,8 @@ h2.sec{margin-top:30px;font-size:22px}
       $('active').hidden = !p;
       $('tP').hidden = !p; $('tP').textContent = p ? (p.open ? 'Live' : 'Closed') : ''; $('tP').classList.toggle('hot', !!(p && p.open));
       if (p) {
-        $('aK').textContent = (p.re ? 'Asked again · ' : '') + (p.open ? 'Voting open — on every phone now' : 'Voting closed');
+        var who = p.au === 'team' ? 'Teams only · ' : p.au === 'pick' ? 'The chosen only · ' : '';
+        $('aK').textContent = (p.re ? 'Asked again · ' : '') + who + (p.open ? (p.au === 'team' ? 'Voting open — the captains vote now' : p.au === 'pick' ? 'Voting open — on the chosen phones' : 'Voting open — on every phone now') : 'Voting closed');
         $('aQ').textContent = p.q;
         var rows = $('aRows');
         if (rows.getAttribute('data-p') !== p.id) {
@@ -1191,11 +1251,27 @@ h2.sec{margin-top:30px;font-size:22px}
         var pm = 0; S.pollCounts.forEach(function (x) { pm = Math.max(pm, x); });
         rows.querySelectorAll('div').forEach(function (d, i) {
           var v = S.pollCounts[i] || 0;
-          d.querySelectorAll('span')[1].textContent = v + ' · ' + (S.pollTotal ? Math.round(v / S.pollTotal * 100) : 0) + '%';
+          numPc(d.querySelectorAll('span')[1], v, S.pollTotal);
           d.querySelector('b').style.width = (pm ? v / pm * 100 : 0) + '%';
           d.classList.toggle('lead', pm > 0 && v === pm);
         });
-        $('aN').textContent = S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes') + (S.cfg.scene === 'poll' ? ' · the results are on the screen' : '');
+        var pt = S.pollTeam, at = $('aTeams');
+        at.hidden = !pt;
+        if (pt) {
+          var asig = JSON.stringify(pt);
+          if (at.getAttribute('data-s') !== asig) {
+            at.setAttribute('data-s', asig); at.innerHTML = '';
+            pt.n.forEach(function (nm, i) {
+              var d = document.createElement('div'); d.style.setProperty('--tc', C.teamColors[i] || '#888');
+              d.innerHTML = '<span></span><span></span>'; d.querySelector('span').textContent = nm;
+              d.querySelectorAll('span')[1].textContent = pt.v[i] >= 0 ? p.o[pt.v[i]] : 'waiting for the captain…';
+              d.classList.toggle('ok', pt.v[i] >= 0);
+              at.appendChild(d);
+            });
+          }
+        }
+        var vn = hub.voters(), vcount = vn ? Object.keys(vn).length : 0;
+        $('aN').textContent = (pt ? S.pollTotal + ' of ' + pt.n.length + ' teams answered' : p.au === 'pick' ? S.pollTotal + ' of ' + vcount + ' chosen voted' : S.pollTotal + (S.pollTotal === 1 ? ' vote' : ' votes')) + (S.cfg.scene === 'poll' ? ' · the results are on the screen' : '');
         $('aClose').textContent = p.open ? 'Close voting' : 'Reopen voting';
       }
 
@@ -1295,6 +1371,49 @@ h2.sec{margin-top:30px;font-size:22px}
       $('rndRe').hidden = !(pi.on && pi.seen < pi.n); $('rndRe').textContent = 'Replace the silent (' + (pi.n - pi.seen) + ')';
       $('rndOff').hidden = !pi.on;
       $('tR').hidden = !pi.on; $('tR').textContent = pi.n;
+      // the teams of this choice
+      var T = S.team, tOn = !!(T.id && T.pick === S.pick.id && pi.on);
+      $('tmBox').hidden = !(pi.on && pi.n >= 2);
+      $('tmNew').hidden = tOn;
+      document.querySelectorAll('#tmK button').forEach(function (b) { var k = +b.getAttribute('data-k'); b.disabled = k > pi.n; if (b.disabled && tmK === k) tmK = 2; b.setAttribute('aria-pressed', k === tmK ? 'true' : 'false'); });
+      var tnb = $('tmNames');
+      if (!tOn && tnb.querySelectorAll('input').length !== tmK) {
+        var keep = tmNamesNow(4, '#tmNames'); tnb.innerHTML = '';
+        for (var ti = 0; ti < tmK; ti++) { var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 24; inp.placeholder = 'Team ' + (ti + 1); inp.value = keep[ti] || ''; inp.setAttribute('aria-label', 'Name of team ' + (ti + 1)); inp.style.borderLeft = '6px solid ' + (C.teamColors[ti] || '#888'); tnb.appendChild(inp); }
+      }
+      var tl = $('tmList'), tsig = tOn ? JSON.stringify([T.id, T.n, T.m.map(function (a) { return a.length; }), T.cap, T.cap.map(function (c) { return !!S.pickSeen[c]; })]) : '';
+      if (tl.getAttribute('data-s') !== tsig && !(tl.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) {
+        var typed = tOn && !$('tmSave').hidden ? tmNamesNow(T.m.length, '#tmList') : null;   // names typed but not saved yet stay
+        tl.setAttribute('data-s', tsig); tl.innerHTML = '';
+        if (tOn) T.m.forEach(function (mem, i) {
+          var r = document.createElement('div'); r.className = 'tmrow'; r.style.setProperty('--tc', C.teamColors[i] || '#888');
+          var inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 24; inp.value = typed && typed[i] ? typed[i] : T.n[i]; inp.setAttribute('aria-label', 'Name of team ' + (i + 1));
+          inp.addEventListener('input', function () { $('tmSave').hidden = false; });
+          var info = document.createElement('p');
+          info.innerHTML = '<b></b> · captain: <span></span>';
+          info.querySelector('b').textContent = mem.length + (mem.length === 1 ? ' person' : ' people');
+          info.querySelector('span').textContent = !T.cap[i] ? 'none' : S.pickSeen[T.cap[i]] ? 'on the phone ✓' : 'not on the phone yet';
+          r.appendChild(inp); r.appendChild(info); tl.appendChild(r);
+        });
+      }
+      $('tmAgain').hidden = !tOn; $('tmOff').hidden = !tOn; if (!tOn) $('tmSave').hidden = true;
+      $('tmHint').textContent = tOn ? 'Each team has one captain, drawn at random: in a poll for the teams only the captains vote, one vote per team. Rename a team here and press Save.'
+        : 'Split the chosen into teams, as even as can be. Each team gets a captain at random: in a poll for the teams only the captains vote, one vote per team.';
+      // a poll: who votes — "Chosen" needs a choice, "Teams" needs teams
+      var audN = { all: true, pick: !!hub.audience('pick'), team: !!hub.audience('team') };
+      var audBad = !audN[aud];
+      document.querySelectorAll('#aud button').forEach(function (b) {
+        var a = b.getAttribute('data-a'); b.disabled = !audN[a]; b.setAttribute('aria-pressed', a === aud ? 'true' : 'false');
+        var c = b.querySelector('.c'); if (c) c.textContent = a === 'pick' && audN.pick ? '(' + pi.n + ')' : a === 'team' && audN.team ? '(' + T.m.length + ')' : '';
+      });
+      document.querySelectorAll('#presets .btn').forEach(function (b) { b.disabled = audBad; });
+      checkNew();
+      $('audHint').classList.toggle('bad', audBad);
+      $('audHint').textContent = audBad ? (aud === 'pick' ? 'Nobody is chosen now, so this poll will not start. Pick guests in Random — or vote with Everyone.'
+          : 'There are no teams now, so this poll will not start. Split the chosen into teams in Random — or vote with Everyone.')
+        : aud === 'pick' ? 'Only the ' + pi.n + ' chosen guests see the poll and vote. The hall sees nothing on their phones.'
+        : aud === 'team' ? 'Only the captains vote: one vote per team (' + T.n.join(', ') + '). The team members see the question; the hall sees nothing.'
+        : 'Every guest votes.' + (!audN.pick ? ' To ask only some of them: pick guests in Random (and split them into teams there).' : !audN.team ? ' For a poll of teams: split the chosen into teams in Random.' : '');
       // the Game tab itself: what is on inside it, and how many questions wait
       var gmWhat = /^(run|hang|bsod)$/.test(g.st) ? Math.floor(gp * 100) + '%' : gon && g.st !== 'done' ? 'Render' : zon && z.st !== 'end' ? 'Quiz' : p && p.open ? 'Poll' : pi.on ? 'Pick' : '';
       var gmQ = hub.questions().length;
@@ -1313,7 +1432,7 @@ h2.sec{margin-top:30px;font-size:22px}
       $('allShow').textContent = S.cfg.scene === 'polls' ? 'On the screen · take off' : 'All results on the screen';
 
       // earlier polls of this round
-      var past = hub.pastPolls(), psig = JSON.stringify([past.map(function (x) { return [x.id, x.n, x.total, x.re, !!(hub.shift(x.re || x.id) || {}).b]; }), S.cfg.scene === 'shift' ? S.cfg.cmp : '']);
+      var past = hub.pastPolls(), psig = JSON.stringify([past.map(function (x) { return [x.id, x.n, x.total, x.re, x.au, x.tv, x.tn, !!(hub.shift(x.re || x.id) || {}).b]; }), S.cfg.scene === 'shift' ? S.cfg.cmp : '']);
       $('past').hidden = !past.length;
       if ($('pastList').getAttribute('data-s') !== psig) {
         $('pastList').setAttribute('data-s', psig); $('pastList').innerHTML = '';
@@ -1327,13 +1446,25 @@ h2.sec{margin-top:30px;font-size:22px}
             var v = x.n[i] || 0, d = document.createElement('div');
             d.innerHTML = '<span></span><span></span><i><b></b></i>';
             d.querySelector('span').textContent = o;
-            d.querySelectorAll('span')[1].textContent = v + ' · ' + (x.total ? Math.round(v / x.total * 100) : 0) + '%';
+            numPc(d.querySelectorAll('span')[1], v, x.total);
             d.querySelector('b').style.width = (pm ? v / pm * 100 : 0) + '%';
             d.classList.toggle('lead', pm > 0 && v === pm);
             rows.appendChild(d);
           });
           box.appendChild(rows);
-          var nn = document.createElement('p'); nn.className = 'hint'; nn.style.marginTop = '8px'; nn.textContent = x.total + (x.total === 1 ? ' vote' : ' votes'); box.appendChild(nn);
+          if (x.tv) {                                    // a team poll: what each team answered (the hosts count the right ones)
+            var ta = document.createElement('div'); ta.className = 'tmans';
+            x.tv.forEach(function (v, i) {
+              var d = document.createElement('div'); d.style.setProperty('--tc', C.teamColors[i] || '#888'); d.className = v >= 0 ? 'ok' : '';
+              d.innerHTML = '<span></span><span></span>'; d.querySelector('span').textContent = (x.tn || [])[i] || 'Team ' + (i + 1);
+              d.querySelectorAll('span')[1].textContent = v >= 0 ? x.o[v] || '' : 'no answer';
+              ta.appendChild(d);
+            });
+            box.appendChild(ta);
+          }
+          var nn = document.createElement('p'); nn.className = 'hint'; nn.style.marginTop = '8px';
+          nn.textContent = x.tv ? 'Teams · ' + x.total + ' of ' + x.tv.length + ' answered' : (x.au === 'pick' ? 'The chosen only · ' : '') + x.total + (x.total === 1 ? ' vote' : ' votes');
+          box.appendChild(nn);
           var bb = document.createElement('div'); bb.className = 'b';
           var sh = document.createElement('button'); sh.type = 'button'; sh.className = 'btn'; sh.textContent = 'Show results';
           sh.addEventListener('click', function () { guard('Show results', function () { hub.showPoll(x.id); }); });
@@ -1341,7 +1472,11 @@ h2.sec{margin-top:30px;font-size:22px}
           // before and after: ask the same question once more, then show how the hall moved
           var root = x.re || x.id, pair = hub.shift(root);
           var ag = document.createElement('button'); ag.type = 'button'; ag.className = 'btn'; ag.textContent = 'Ask again';
-          ag.addEventListener('click', function () { guard('Ask again', function () { hub.askAgain(x.id); tab = 'game'; subG = 'poll'; keepTabs(); render(); window.scrollTo(0, 0); }); });
+          ag.addEventListener('click', function () {
+            var xa = x.au === 'pick' || x.au === 'team' ? x.au : 'all';
+            if (!hub.audience(xa)) { aud = xa; checkNew(); render(); try { $('aud').scrollIntoView({ block: 'center' }); } catch (e) {} return; }   // the hint says why: nobody chosen / no teams
+            guard('Ask again', function () { if (!hub.askAgain(x.id)) return render(); tab = 'game'; subG = 'poll'; keepTabs(); render(); window.scrollTo(0, 0); });
+          });
           bb.appendChild(ag);
           if (pair && pair.b) {
             var onS = S.cfg.scene === 'shift' && S.cfg.cmp === root;

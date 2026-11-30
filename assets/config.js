@@ -33,6 +33,8 @@ window.TAS3D_CHECKIN = {
     'wss://broker.emqx.io:8084/mqtt',
     'wss://broker-cn.emqx.io:8084/mqtt'
   ],
+  // the teams of the chosen guests (host: Random tab → Teams): their colours, team 1 to 4 — on the screen, the phones, the panel
+  teamColors: ['#f05a28', '#2f7cf6', '#1fb57a', '#a35cf0'],
   roles: [
     ['vis', 'Visualiser'],
     ['arch', 'Architect'],

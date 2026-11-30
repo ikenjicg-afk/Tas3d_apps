@@ -64,12 +64,13 @@
       qs: {},                                // questions: id -> {q, t, g}
       done: {},                              // questions removed here
       show: '',                              // the question shown over the slides
-      now: null,                             // the current poll {k, id, q, o, open, at}
+      now: null,                             // the current poll {k, id, q, o, open, at, re, au…} (au: who votes, see pollVoters)
       votes: {},                             // phone id -> {o, t} for the current poll (= ph[current].votes)
       ph: {},                                // every poll of this round: id -> {id, q, o, votes, n, total, at}; kept until Reset
       rx: {},                                // reactions since this page was opened
       cfg: { scene: 'checkin', qr: true, rx: true, deck: '', live: '', cmp: '', pho: '', at: 0, w: '' },   // what the screen shows, set by the host
       total: 0, counts: {}, pollCounts: [], pollTotal: 0,
+      pollTeam: null,                        // a team poll: {n: team names, v: each team's answer (-1: not yet)}
       game: { id: '', st: 'off', target: 0, per: 0, pk: 0, ph: 0, t1: 0, at: 0, w: '' },   // the opening game (host; the prank's steps also from the screen)
       gs: null,                              // its score: {id, total, target, roles, players, np, ms, top, pl} (from the screen)
       gpt: 0,                                // the screen: when this page saw the prank's current step begin (its own clock)
@@ -89,6 +90,28 @@
     var PKK = KEY + '-pick', picked = {};
     try { var kk = JSON.parse(localStorage.getItem(PKK) || 'null'); if (kk && kk.g === S.db.round) { picked = kk.ids || {}; if (kk.pick && kk.pick.at) S.pick = kk.pick; S.pickSeen = kk.seen || {}; } } catch (e) {}
     function savePick() { try { localStorage.setItem(PKK, JSON.stringify({ g: S.db.round, ids: picked, pick: S.pick, seen: S.pickSeen })); } catch (e) {} }
+
+    // the teams (host: Random tab): the chosen guests split into 2–4 teams, each with one captain who votes for the team in a
+    // team poll. {id, at, w, pick: the choice they come from, n: names, m: [[phone ids] per team], cap: [phone id per team]}
+    S.team = { id: '', at: 0, w: '', pick: '', n: [], m: [], cap: [] };
+    var TMK = KEY + '-team';
+    try { var kt = JSON.parse(localStorage.getItem(TMK) || 'null'); if (kt && kt.g === S.db.round && kt.t && +kt.t.at > 0) S.team = teamIn(kt.t); } catch (e) {}
+    function saveTeam() { try { localStorage.setItem(TMK, JSON.stringify({ g: S.db.round, t: S.team })); } catch (e) {} }
+    // a place per team: the phone id, or '' (a team that has nobody at the moment)
+    function devSlots(a, max) { return (Array.isArray(a) ? a : []).slice(0, max).map(function (v) { return typeof v === 'string' && /^[a-z0-9]{12,60}$/.test(v) ? v : ''; }); }
+    function devList(a, max) { return (Array.isArray(a) ? a : []).filter(function (v) { return typeof v === 'string' && /^[a-z0-9]{12,60}$/.test(v); }).slice(0, max || 100); }
+    function teamNames(a, k) {
+      var out = [];
+      for (var i = 0; i < k; i++) { var v = Array.isArray(a) && a[i] != null ? String(a[i]).replace(/\s+/g, ' ').trim().slice(0, 24) : ''; out.push(v || 'Team ' + (i + 1)); }
+      return out;
+    }
+    // a team message (or the saved one) checked: 2–4 teams, a captain place for each, a phone in one team only
+    function teamIn(d) {
+      var seen = {}, m = (Array.isArray(d.m) ? d.m : []).slice(0, 4).map(function (a) { return devList(a).filter(function (v) { if (seen[v]) return false; seen[v] = 1; return true; }); });
+      var cap = devSlots(d.cap, 4).map(function (c, i) { return m[i] && m[i].indexOf(c) >= 0 ? c : ''; });
+      if (!d.id || m.length < 2 || cap.length !== m.length) { m = []; cap = []; }
+      return { id: m.length ? String(d.id).slice(0, 30) : '', at: +d.at || 0, w: String(d.w || ''), pick: String(d.pick || '').slice(0, 30), n: teamNames(d.n, m.length), m: m, cap: cap };
+    }
 
     // who a question can be addressed to (the host's list: speakers, the panel) — {at, n: [names]}
     S.who = { at: 0, n: [] };
@@ -150,7 +173,7 @@
       c.subscribe(B + '/r', 1); c.subscribe(B + '/c/+', 1); c.subscribe(B + '/q/+', 1);
       c.subscribe(B + '/show', 1); c.subscribe(B + '/now', 1); c.subscribe(B + '/cfg', 1); c.subscribe(B + '/x'); c.subscribe(B + '/scr'); c.subscribe(B + '/ph', 1);
       c.subscribe(B + '/game', 1); c.subscribe(B + '/gs', 1);
-      c.subscribe(B + '/pick', 1); if (!opt.screen) c.subscribe(B + '/pk/+/+', 1);
+      c.subscribe(B + '/pick', 1); c.subscribe(B + '/team', 1); if (!opt.screen) c.subscribe(B + '/pk/+/+', 1);
       c.subscribe(B + '/who', 1); if (!opt.screen) c.subscribe(B + '/an', 1);
       c.subscribe(B + '/quiz', 1); c.subscribe(B + '/qw', 1); if (!opt.screen) c.subscribe(B + '/qs', 1);
       if (opt.screen && S.quiz.id && S.quiz.st !== 'off') c.subscribe(B + '/qa/' + S.quiz.id + '/+/+', 1);
@@ -183,7 +206,7 @@
       if (!L.c || !L.c.ok) return;
       L.got = {};
       L.c.subscribe(B + '/c/+', 1); L.c.subscribe(B + '/q/+', 1);       // subscribing again: the server sends everything it keeps
-      ['/cfg', '/now', '/show', '/game', '/ph', '/pick', '/who', '/quiz'].concat(opt.screen ? [] : ['/an']).forEach(function (k) { L.c.subscribe(B + k, 1); });
+      ['/cfg', '/now', '/show', '/game', '/ph', '/pick', '/team', '/who', '/quiz'].concat(opt.screen ? [] : ['/an']).forEach(function (k) { L.c.subscribe(B + k, 1); });
       if (S.now && S.now.k === 'poll') L.c.subscribe(B + '/v/' + S.now.id + '/+', 1);
       setTimeout(function () { heal(L); }, 6000);
     }
@@ -197,12 +220,13 @@
       if (S.now && S.now.k === 'poll') for (var dv in S.votes) put(B + '/v/' + S.now.id + '/' + dv, { o: S.votes[dv].o, t: S.votes[dv].t, g: g });
       // and what the screen shows, the poll, the game, the earlier polls
       if (S.cfg.at) put(B + '/cfg', cfgOut());
-      if (S.now && S.now.at) put(B + '/now', S.now.k === 'poll' ? { k: 'poll', id: S.now.id, q: S.now.q, o: S.now.o, open: S.now.open, at: S.now.at } : { k: 'none', at: S.now.at });
+      if (S.now && S.now.at) put(B + '/now', S.now.k === 'poll' ? nowOut(S.now) : { k: 'none', at: S.now.at });
       if (S.game.at) put(B + '/game', S.game);
       if (S.quiz.at) put(B + '/quiz', S.quiz);
       if (Object.keys(S.ph).length && !got[B + '/ph']) { n++; L.c.publish(B + '/ph', phText(), { qos: 1, retain: true }).catch(function () {}); }
       if (S.show && !got[B + '/show']) { n++; L.c.publish(B + '/show', S.show, { qos: 1, retain: true }).catch(function () {}); }
       if (S.pick.at && !opt.screen) put(B + '/pick', S.pick);
+      if (S.team.at && !opt.screen) put(B + '/team', S.team);
       if (S.who.at && !opt.screen) put(B + '/who', S.who);
       if (S.an.at && !opt.screen) put(B + '/an', S.an);
       S.healed = (S.healed || 0) + n;
@@ -249,6 +273,7 @@
       if (L.got && x) L.got[t] = 1;                     // what this server keeps (see heal)
       if (t === B + '/ph') return onPH(x);
       if (t === B + '/pick') return onPick(x);
+      if (t === B + '/team') return onTeam(x);
       if (t === B + '/who') return onWho(x);
       if (t === B + '/an') return onAn(x);
       if (t.indexOf(B + '/pk/') === 0) { var kq2 = t.slice(B.length + 4).split('/'); return onPickSeen(kq2[0], kq2[1]); }
@@ -357,16 +382,81 @@
       if (d.k === 'poll' && d.id && Array.isArray(d.o)) {
         var pid = String(d.id), q = String(d.q || ''), o = d.o.map(String).slice(0, 6);
         var re = idOk(d.re) && d.re !== pid ? d.re : '';   // asked again: the id of the first vote ("before and after")
+        var aud = audIn(d);
         if (!S.ph[pid]) S.ph[pid] = { id: pid, q: q, o: o, votes: {}, n: o.map(function () { return 0; }), total: 0, at: at, re: re };
+        for (var ak in aud) S.ph[pid][ak] = aud[ak];
         if (!S.ph[pid].votes) S.ph[pid].votes = {};
         if (!S.now || S.now.id !== pid) {
           links.forEach(function (L) { if (L.c && L.c.ok) L.c.subscribe(B + '/v/' + pid + '/+', 1); });
         }
         S.votes = S.ph[pid].votes;                     // the votes of earlier polls stay in S.ph
         S.now = { k: 'poll', id: pid, q: q, o: o, open: !!d.open, at: at, re: S.ph[pid].re || '' };
+        for (var ak2 in aud) S.now[ak2] = aud[ak2];
       } else { S.now = { k: 'none', at: at }; S.votes = {}; }
       recountPoll();
     }
+    // ---- who votes in a poll: au 'all' (everybody, the default), 'pick' (the chosen guests: el, and the current choice if it is
+    // still the same one, pk — so a guest put in by "Replace the silent" votes too) or 'team' (one vote per team: its captain;
+    // the teams tm as they are now — a captain changes only when "Replace the silent" drops him; cp/tn: the captains and
+    // names when the poll began, used once those teams are gone).
+    // The rule is kept here, where the votes are counted: a vote from anybody else is not counted, whatever a phone sends.
+    function audIn(d) {
+      if (d.au === 'pick') return { au: 'pick', pk: String(d.pk || '').slice(0, 30), el: devList(d.el) };
+      if (d.au === 'team') { var cp = devSlots(d.cp, 4); return { au: 'team', tm: String(d.tm || '').slice(0, 30), cp: cp, tn: teamNames(d.tn, cp.length) }; }
+      return { au: 'all' };
+    }
+    function audOf(p) {
+      if (p.au === 'pick') return { au: 'pick', pk: p.pk, el: p.el };
+      if (p.au === 'team') return { au: 'team', tm: p.tm, cp: p.cp, tn: p.tn };
+      return {};
+    }
+    function nowOut(p) {
+      var n = { k: 'poll', id: p.id, q: p.q, o: p.o, open: !!p.open, at: p.at, re: p.re || undefined }, a = audOf(p);
+      for (var k in a) n[k] = a[k];
+      return n;
+    }
+    function pollVoters(p) {                           // null: everybody; else {phone id: its team (0 for 'pick')}
+      if (!p || (p.au !== 'pick' && p.au !== 'team')) return null;
+      var m = {};
+      if (p.au === 'pick') {
+        (p.el || []).forEach(function (d) { m[d] = 0; });
+        if (S.pick.id && S.pick.id === p.pk) S.pick.w.forEach(function (d) { m[d] = 0; });
+      } else {
+        var cp = S.team.id && S.team.id === p.tm ? S.team.cap : (p.cp || []);
+        cp.forEach(function (d, i) { if (d) m[d] = i; });
+      }
+      return m;
+    }
+    function pollTeamNames(p) { return S.team.id && S.team.id === p.tm ? S.team.n : (p.tn || []); }
+
+    // ---- the teams
+    function onTeam(x) {
+      var d = json(x);
+      if (!d || !(+d.at > S.team.at)) return;           // the newest wins (two host devices)
+      S.team = teamIn(d);
+      saveTeam();
+      if (S.now && S.now.k === 'poll' && S.now.au === 'team') recountPoll(); else changed();
+    }
+    function setTeam(t) {
+      var n = { id: t.id, at: Math.max(Date.now(), S.team.at + 1), w: WID, pick: t.pick, n: t.n, m: t.m, cap: t.cap };
+      pub(B + '/team', JSON.stringify(n), { qos: 1, retain: true });
+      onTeam(JSON.stringify(n));
+    }
+    // "Replace the silent" changed some of the chosen: the newcomers take the places of those who left, in the same teams;
+    // a team whose captain left gets a new one
+    function teamsFollowPick() {
+      var t = S.team; if (!t.id || t.pick !== S.pick.id) return;
+      var inW = {}, placed = {}; S.pick.w.forEach(function (d) { inW[d] = 1; });
+      var m = t.m.map(function (a) { return a.filter(function (d) { return inW[d]; }); });
+      m.forEach(function (a) { a.forEach(function (d) { placed[d] = 1; }); });
+      S.pick.w.forEach(function (d) {
+        if (placed[d]) return;
+        var s = 0; m.forEach(function (a, i) { if (a.length < m[s].length) s = i; }); m[s].push(d);
+      });
+      var cap = t.cap.map(function (c, i) { return m[i].indexOf(c) >= 0 ? c : m[i].length ? m[i][rnd(m[i].length)] : ''; });
+      setTeam({ id: t.id, pick: t.pick, n: t.n, m: m, cap: cap });
+    }
+
     // ---- the opening game
     var G = { id: '', ph: {}, t0: 0, ms: 0 }, GK = KEY + '-game', gsT = null, gsLast = '', gsAt = 0, gfixT = 0;
     if (opt.screen) { try { var kg = JSON.parse(localStorage.getItem(GK) || 'null'); if (kg && kg.id) G = kg; } catch (e) {} }
@@ -607,8 +697,16 @@
       d.polls.forEach(function (p) {
         if (!p || typeof p.id !== 'string' || !Array.isArray(p.o) || !Array.isArray(p.n)) return;
         var mine = S.ph[p.id];
-        if (!mine) { S.ph[p.id] = { id: p.id, q: String(p.q || ''), o: p.o.map(String).slice(0, 6), votes: {}, n: p.n.map(Number), total: +p.total || 0, at: +p.at || 0, re: idOk(p.re) ? p.re : '' }; ch = true; }
-        else if (!Object.keys(mine.votes || {}).length && (+p.total || 0) > mine.total) { mine.n = p.n.map(Number); mine.total = +p.total || 0; ch = true; }
+        if (!mine) {
+          S.ph[p.id] = { id: p.id, q: String(p.q || ''), o: p.o.map(String).slice(0, 6), votes: {}, n: p.n.map(Number), total: +p.total || 0, at: +p.at || 0, re: idOk(p.re) ? p.re : '' };
+          if (p.au === 'pick' || p.au === 'team') S.ph[p.id].au = p.au;
+          if (Array.isArray(p.tv) && Array.isArray(p.tn)) { S.ph[p.id].tv = p.tv.slice(0, 4).map(function (v) { return v | 0; }); S.ph[p.id].tn = teamNames(p.tn, S.ph[p.id].tv.length); }
+          ch = true;
+        }
+        else if (!Object.keys(mine.votes || {}).length && (+p.total || 0) > mine.total) {
+          mine.n = p.n.map(Number); mine.total = +p.total || 0; ch = true;
+          if (Array.isArray(p.tv) && Array.isArray(p.tn)) { mine.tv = p.tv.slice(0, 4).map(function (v) { return v | 0; }); mine.tn = teamNames(p.tn, mine.tv.length); }
+        }
       });
       if (ch) { store(); changed(); }
     }
@@ -635,13 +733,22 @@
       changed();
     }
     function recountPoll() {
-      var n = [], total = 0;
+      var n = [], total = 0, tv = null, tn = null;
       if (S.now && S.now.k === 'poll') {
+        var V = pollVoters(S.now);
         n = S.now.o.map(function () { return 0; });
-        for (var d in S.votes) { n[S.votes[d].o]++; total++; }
+        if (S.now.au === 'team') { tn = pollTeamNames(S.now); tv = tn.map(function () { return -1; }); }
+        for (var d in S.votes) {
+          if (V && !V.hasOwnProperty(d)) continue;     // not one of those who vote in this poll
+          n[S.votes[d].o]++; total++;
+          if (tv && V[d] < tv.length) tv[V[d]] = S.votes[d].o;
+        }
       }
-      S.pollCounts = n; S.pollTotal = total;
-      if (S.now && S.now.k === 'poll' && S.ph[S.now.id] && (total || !S.ph[S.now.id].total)) { S.ph[S.now.id].n = n; S.ph[S.now.id].total = total; }
+      S.pollCounts = n; S.pollTotal = total; S.pollTeam = tv ? { n: tn, v: tv } : null;
+      if (S.now && S.now.k === 'poll' && S.ph[S.now.id] && (total || !S.ph[S.now.id].total)) {
+        S.ph[S.now.id].n = n; S.ph[S.now.id].total = total;
+        if (tv) { S.ph[S.now.id].tv = tv; S.ph[S.now.id].tn = tn; }
+      }
       if (!prT) prT = setTimeout(pushPR, 1500);
       if (!phT) phT = setTimeout(pushPH, 1500);
       store(); changed();
@@ -650,13 +757,13 @@
     // the screen while it is on (its heartbeat is fresh), otherwise the host panel.
     function otherSends() { return !opt.screen && S.screenSeen && Date.now() - S.screenSeen < 20000; }
     function pushStats() { statT = null; if (otherSends()) return; pub(B + '/s', JSON.stringify({ n: S.total, g: S.db.round, t: Date.now() }), { retain: true }); }
-    function phText() { return JSON.stringify({ g: S.db.round, polls: Object.keys(S.ph).map(function (k) { var p = S.ph[k]; return { id: p.id, q: p.q, o: p.o, n: p.n, total: p.total, at: p.at, re: p.re || undefined }; }) }); }
+    function phText() { return JSON.stringify({ g: S.db.round, polls: Object.keys(S.ph).map(function (k) { var p = S.ph[k]; return { id: p.id, q: p.q, o: p.o, n: p.n, total: p.total, at: p.at, re: p.re || undefined, au: p.au && p.au !== 'all' ? p.au : undefined, tn: p.tv ? p.tn : undefined, tv: p.tv || undefined }; }) }); }
     function pushPH() { phT = null; if (Object.keys(S.ph).length) pub(B + '/ph', phText(), { qos: 1, retain: true }); }
     function pushPR() {
       prT = null;
       if (otherSends()) return;
       if (!S.now || S.now.k !== 'poll') return;
-      pub(B + '/pr', JSON.stringify({ id: S.now.id, n: S.pollCounts, total: S.pollTotal, t: Date.now() }), { retain: true });
+      pub(B + '/pr', JSON.stringify({ id: S.now.id, n: S.pollCounts, total: S.pollTotal, tv: S.pollTeam ? S.pollTeam.v : undefined, t: Date.now() }), { retain: true });
     }
     recount();
 
@@ -696,13 +803,19 @@
         if (S.game.st !== 'off') api.setGame({ st: 'off' });
         if (S.quiz.st !== 'off') api.setQuiz({ st: 'off' });
         picked = {}; S.pickSeen = {}; if (S.pick.id) setPick('', []); else savePick();
+        api.clearTeams();
         if (S.an.id) setAn('', '');                    // an announcement left from a rehearsal does not stay on the phones
         clearTimeout(statT); statT = null;
         recount(); pushStats(); storeNow();
       },
-      startPoll: function (q, o) {                    // the earlier poll and its votes stay (Earlier polls in the panel)
-        setNow({ k: 'poll', id: 'p' + rid(), q: q, o: o, open: true });
+      // au: 'all' (everybody), 'pick' (the chosen guests) or 'team' (the captains). Without a choice / teams: no poll (false).
+      startPoll: function (q, o, au) {                // the earlier poll and its votes stay (Earlier polls in the panel)
+        var a = api.audience(au); if (!a) return false;
+        var n = { k: 'poll', id: 'p' + rid(), q: q, o: o, open: true };
+        for (var k in a) n[k] = a[k];
+        setNow(n);
         api.setCfg({ scene: 'poll' });                 // the screen shows the results right away
+        return true;
       },
       // ---- the opening game (host): Show the game → Start rendering → (done by itself at 100%, or Finish now) → Close
       setGame: function (p) {
@@ -752,20 +865,46 @@
       // an earlier poll of this round back on the screen, voting closed
       showPoll: function (pid) {
         var x = S.ph[pid]; if (!x) return;
-        setNow({ k: 'poll', id: x.id, q: x.q, o: x.o, open: false, re: x.re || undefined });
+        var n = { k: 'poll', id: x.id, q: x.q, o: x.o, open: false, re: x.re || undefined }, a = audOf(x);
+        for (var k in a) n[k] = a[k];
+        setNow(n);
         api.setCfg({ scene: 'poll' });
       },
       // "before and after": the same question once more (a new vote); the screen can then show how the hall moved
+      // (a poll of the chosen / the teams: asked of those chosen / those teams now; none now → not asked, false)
       askAgain: function (pid) {
-        var x = S.ph[pid]; if (!x) return;
-        setNow({ k: 'poll', id: 'p' + rid(), q: x.q, o: x.o, open: true, re: x.re || x.id });
+        var x = S.ph[pid]; if (!x) return false;
+        var a = api.audience(x.au || 'all'); if (!a) return false;
+        var n = { k: 'poll', id: 'p' + rid(), q: x.q, o: x.o, open: true, re: x.re || x.id };
+        for (var k in a) n[k] = a[k];
+        setNow(n);
         api.setCfg({ scene: 'poll' });
+        return true;
       },
       // the first vote and the latest one after it, for the poll `root` → {a, b} (b: null while nobody has asked again)
       shift: function (root) { return shiftOf(root); },
       showShift: function (root) { api.setCfg({ scene: 'shift', cmp: root }); },
-      closePoll: function () { if (S.now && S.now.k === 'poll') setNow({ k: 'poll', id: S.now.id, q: S.now.q, o: S.now.o, open: false, re: S.now.re || undefined }); },
-      reopenPoll: function () { if (S.now && S.now.k === 'poll') setNow({ k: 'poll', id: S.now.id, q: S.now.q, o: S.now.o, open: true, re: S.now.re || undefined }); },
+      closePoll: function () { if (S.now && S.now.k === 'poll') { var n = nowOut(S.now); n.open = false; setNow(n); } },
+      reopenPoll: function () { if (S.now && S.now.k === 'poll') { var n = nowOut(S.now); n.open = true; setNow(n); } },
+      // who can vote now: {…} to put into a poll, or null when that audience is not there (nobody chosen / no teams)
+      audience: function (au) {
+        if (au === 'pick') return S.pick.id && S.pick.w.length ? { au: 'pick', pk: S.pick.id, el: S.pick.w.slice() } : null;
+        if (au === 'team') return S.team.id && S.pick.id && S.team.pick === S.pick.id && S.team.cap.length >= 2 ? { au: 'team', tm: S.team.id, cp: S.team.cap.slice(), tn: S.team.n.slice() } : null;
+        return {};
+      },
+      voters: function () { return S.now && S.now.k === 'poll' ? pollVoters(S.now) : null; },
+      // ---- the teams: the chosen split at random into k (2–4) teams as even as can be, each with a random captain
+      makeTeams: function (k, names) {
+        var w = S.pick.w.slice(); if (!S.pick.id || w.length < 2) return 0;
+        k = Math.max(2, Math.min(4, k | 0, w.length));
+        var order = draw(w, w.length), m = [];
+        for (var i = 0; i < k; i++) m.push([]);
+        order.forEach(function (d, i) { m[i % k].push(d); });
+        setTeam({ id: 't' + rid(), pick: S.pick.id, n: teamNames(names, k), m: m, cap: m.map(function (a) { return a[rnd(a.length)]; }) });
+        return k;
+      },
+      nameTeams: function (names) { var t = S.team; if (t.id) setTeam({ id: t.id, pick: t.pick, n: teamNames(names, t.m.length), m: t.m, cap: t.cap }); },
+      clearTeams: function () { if (S.team.id) setTeam({ id: '', pick: '', n: [], m: [], cap: [] }); },
       endPoll: function () { setNow({ k: 'none' }); if (S.cfg.scene === 'poll') api.setCfg({ scene: 'checkin' }); },
       // what the screen shows: {scene}, {qr}, {rx}, {deck} (slides of which folder), {live} (the speaker who has the screen: Start / Stop)
       setCfg: function (p) {
@@ -800,6 +939,7 @@
         w.forEach(function (id) { picked[id] = 1; });
         S.pickSeen = {};
         setPick(w.length ? 'k' + rid() : '', w);
+        api.clearTeams();                              // a new choice: the teams of the old one go
         return w.length;
       },
       // those whose phones have not shown it (left, phone asleep) are replaced by others; the rest stay chosen
@@ -811,9 +951,10 @@
         var add = draw(pool, need);
         add.forEach(function (id) { picked[id] = 1; });
         setPick(S.pick.id, keep.concat(add));
+        teamsFollowPick();
         return add.length;
       },
-      clearPick: function () { S.pickSeen = {}; if (S.pick.id) setPick('', []); },
+      clearPick: function () { S.pickSeen = {}; if (S.pick.id) setPick('', []); api.clearTeams(); },
       // the announcement: item = id of a programme item (config.js); every guest's phone with the page open shows it
       announce: function (item) { item = String(item || ''); if (item) setAn('a' + rid(), item); },
       clearAnnounce: function () { if (S.an.id) setAn('', ''); },
