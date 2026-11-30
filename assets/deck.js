@@ -96,17 +96,22 @@
   window.TasLinks = function (subs, onMsg, onState) {
     var links = [], filters = subs.slice();
     C.brokers.forEach(function (url) {
-      var L = { c: null, wait: 2000 };
+      var L = { c: null, wait: 2000, t: null };
       function open() {
+        L.t = null;
         var c = new TasMQ(url, {
           onConnect: function () { L.wait = 2000; filters.forEach(function (f) { c.subscribe(f, 1); }); if (onState) onState(); },
           onMessage: function (t, x, r) { onMsg(t, x, r); },
-          onClose: function () { if (onState) onState(); setTimeout(open, L.wait); L.wait = Math.min(L.wait * 2, 30000); }
+          onClose: function () { if (onState) onState(); clearTimeout(L.t); L.t = setTimeout(open, L.wait); L.wait = Math.min(L.wait * 2, 30000); }
         });
         L.c = c; c.connect();
       }
-      open(); links.push(L);
+      L.open = open; open(); links.push(L);
     });
+    // the network is back, or the page is in front again: a broker waiting to reconnect (up to 30 s) tries now
+    function kick() { links.forEach(function (L) { if (L.t && (!L.c || L.c.dead)) { clearTimeout(L.t); L.wait = 2000; L.open(); } }); }
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
     return {
       up: function () { return links.filter(function (L) { return L.c && L.c.ok; }).length; },
       // to every connected broker; resolves when one of them has it (QoS 1)

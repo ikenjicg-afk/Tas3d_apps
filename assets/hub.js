@@ -181,8 +181,9 @@
       if (S.now && S.now.k === 'poll') c.subscribe(B + '/v/' + S.now.id + '/+', 1);
     }
     C.brokers.forEach(function (url) {
-      var L = { c: null, wait: 2000, r: -1 };
+      var L = { c: null, wait: 2000, r: -1, t: null };
       function open() {
+        L.t = null;
         var c = new TasMQ(url, {
           onConnect: function () {
             L.wait = 2000; L.r = -1; L.got = {}; subsFor(c); changed(); pushStats(); pushPR();
@@ -193,11 +194,11 @@
             setTimeout(function () { if (c.ok && S.db.at > 0 && L.r === -1) pushRound(L); }, 8000);
           },
           onMessage: function (t, x) { onMsg(t, x, L); },
-          onClose: function () { changed(); setTimeout(open, L.wait); L.wait = Math.min(L.wait * 2, 30000); }
+          onClose: function () { changed(); clearTimeout(L.t); L.t = setTimeout(open, L.wait); L.wait = Math.min(L.wait * 2, 30000); }
         });
         L.c = c; c.connect();
       }
-      open(); links.push(L);
+      L.open = open; open(); links.push(L);
     });
     function up() { return links.filter(function (L) { return L.c && L.c.ok; }).length; }
     // ---- nothing gets lost until Reset: every 5 minutes (and after each connect) compare what a server keeps with what
@@ -210,6 +211,11 @@
       if (S.now && S.now.k === 'poll') L.c.subscribe(B + '/v/' + S.now.id + '/+', 1);
       setTimeout(function () { heal(L); }, 6000);
     }
+    // the network is back, or the page is in front again (a phone unlocked): a broker that is waiting to reconnect (up to 30 s
+    // after several failures) tries now
+    function kick() { links.forEach(function (L) { if (L.t && (!L.c || L.c.dead)) { clearTimeout(L.t); L.wait = 2000; L.open(); } }); }
+    window.addEventListener('online', kick);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
     function heal(L) {
       var got = L.got; L.got = null;
       if (!got || !L.c || !L.c.ok || !S.db.at || L.r !== S.db.at) return;   // only on a server that is in this round

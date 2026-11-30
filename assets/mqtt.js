@@ -7,6 +7,9 @@
   function len(n) { var out = []; do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; out.push(d); } while (n > 0); return out; }
   function pack(head, body) { return new Uint8Array([head].concat(len(body.length), body)); }
   function cat(a, b) { var c = new Uint8Array(a.length + b.length); c.set(a, 0); c.set(b, a.length); return c; }
+  // the page's handlers run guarded: an error in one of them must not stop the messages behind it (they came in the same
+  // chunk) or this connection; the error is still reported, a moment later
+  function safe(fn, a, b, c) { try { fn(a, b, c); } catch (e) { setTimeout(function () { throw e; }, 0); } }
 
   function TasMQ(url, o) {
     this.url = url; this.o = o || {}; this.ws = null; this.ok = false;
@@ -33,7 +36,7 @@
     if (this.vis && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.vis);
     for (var k in this.wait) { this.wait[k][1](new Error('closed')); }
     this.wait = {};
-    if (this.o.onClose) this.o.onClose();
+    if (this.o.onClose) safe(this.o.onClose);
   };
   TasMQ.prototype._send = function (bytes) { if (this.ws && this.ws.readyState === 1) { this.ws.send(bytes); return true; } return false; };
   TasMQ.prototype._feed = function (chunk) {
@@ -60,12 +63,12 @@
         // back in front (a phone unlocked, a window shown again): check the connection at once
         this.vis = function () { if (!doc.hidden && me.ok) { beat(); me.chk = setTimeout(function () { if (me.ok && Date.now() - me.rx > 6000) me.close(); }, 6000); } };
         if (doc) doc.addEventListener('visibilitychange', this.vis);
-        if (this.o.onConnect) this.o.onConnect();
+        if (this.o.onConnect) safe(this.o.onConnect);
       } else this.close();
     } else if (type === 3) {                            // PUBLISH from the broker
       var qos = (head >> 1) & 3, tl = (b[0] << 8) | b[1], topic = dec.decode(b.subarray(2, 2 + tl)), p = 2 + tl;
       if (qos > 0) { var id = (b[p] << 8) | b[p + 1]; p += 2; if (qos === 1) this._send(pack(0x40, [b[p - 2], b[p - 1]])); }
-      if (this.o.onMessage) this.o.onMessage(topic, dec.decode(b.subarray(p)), !!(head & 1));
+      if (this.o.onMessage) safe(this.o.onMessage, topic, dec.decode(b.subarray(p)), !!(head & 1));
     } else if (type === 4) {                            // PUBACK
       var k = (b[0] << 8) | b[1], w = this.wait[k];
       if (w) { delete this.wait[k]; w[0](); }
