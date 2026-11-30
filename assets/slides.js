@@ -8,6 +8,8 @@
   const C = window.TAS3D_CHECKIN, B = C.base;
   const PDFJS = new URL("../assets/pdfjs-6.2.108/", document.baseURI).href;
   const PDF = /\.pdf$/i, IMG = /\.(jpe?g|png|webp|gif|avif|bmp|svg)$/i, VID = /\.(mp4|m4v|webm|mov|ogv|mkv|3gp|3g2|avi|wmv|flv|mpe?g|ts|mts|m2ts)$/i;
+  // a sound file in a speaker's folder: not a slide — the remote plays it with the slide on the screen or in the background
+  const SND = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|weba|aiff?|wma)$/i;
   // not listed at all: hidden and system files, notes, unfinished downloads
   const SKIP = /^\.|^~\$|^(desktop\.ini|thumbs\.db|icon\r?)$|\.(txt|md|rtf|url|webloc|lnk|ini|db|tmp|part|crdownload|download)$/i;
   // a folder whose name starts with _ ("_SS", "_old", "_src"…) is left out with everything in it, at any depth and in any folder:
@@ -17,7 +19,7 @@
   // "_loop", "loop_", "-loop-", "1. loop 1 min", "bg loop2" (not inside another word: "looping"). In every folder, "Screen" too.
   // Every other video plays once: over its last 2 seconds the picture and the sound fade away, and the screen stays black.
   const LOOP = /(^|[^a-z])loop(?![a-z])/i, FADE = 2;
-  const loops = (f) => f.k === 'vid' && LOOP.test(f.name.split('/').pop().replace(/\.[a-z0-9]+$/i, ''));
+  const loops = (f) => (f.k === 'vid' || f.k === 'aud') && LOOP.test(f.name.split('/').pop().replace(/\.[a-z0-9]+$/i, ''));
   const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
   const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -90,16 +92,43 @@
       for (let k = 0; k < d.files.length; k++) { const f = d.files[k]; if (f.c && i >= f.from && i < f.from + f.c) return f; }
       return null;
     }
+    // the file each folder is in now, and the one it was in before (its page is kept ready: going back is instant)
+    const curF = {}, prevF = {};
     function remember(d, i) {                          // slide i of folder d: which file, and where in it
       const f = fileAt(d, i); if (!f) return;
       const m = fpos[d.id] && typeof fpos[d.id] === 'object' ? fpos[d.id] : (fpos[d.id] = {});
       m[f.name] = i - f.from;
+      if (curF[d.id] !== f.name) { if (curF[d.id]) prevF[d.id] = curF[d.id]; curF[d.id] = f.name; }
     }
     function placeIn(d, f) {                           // where file f of folder d was left: 0 = its first slide (or never shown)
       const o = fpos[d.id] && fpos[d.id][f.name];
       return f.c && Number.isInteger(o) ? Math.max(0, Math.min(f.c - 1, o)) : 0;
     }
     function resumeAt(d, k) { const f = d.files[k]; return f.from + placeIn(d, f); }
+    // the host's Reset (a new round on the servers, hub.state.db.at): every folder back to its first slide, no page
+    // remembered, no speaker's sound. Kept on this computer which round it was, so a reload does not do it again, and a
+    // screen that was closed during the Reset does it when it opens. The version goes up: the positions still kept on the
+    // servers from before are older and lose.
+    const ROUNDK = 'tas3d-slround-' + C.room;
+    let roundAt = null; try { const v = localStorage.getItem(ROUNDK); if (v !== null && isFinite(+v)) roundAt = +v; } catch (e) {}
+    function roundCheck() {
+      const db = hub && hub.state && hub.state.db, rat = db ? +db.at || 0 : 0;
+      if (roundAt !== null && !(rat > roundAt)) return;
+      const first = roundAt === null;
+      roundAt = rat; try { localStorage.setItem(ROUNDK, String(rat)); } catch (e) {}
+      if (!first) resetAll();                          // the first time after this version: only noted
+    }
+    function resetAll() {
+      if (spa) spaDrop(false);
+      const ids = new Set(Object.keys(pos).concat(decks.map((d) => d.id)));
+      ids.forEach((id) => { pos[id] = 0; ver[id] = (ver[id] || 0) + 1; });
+      fpos = {}; Object.keys(curF).forEach((k) => delete curF[k]); Object.keys(prevF).forEach((k) => delete prevF[k]);
+      lastLive = ''; try { localStorage.setItem(LIVEK, ''); } catch (e) {}
+      decks.forEach((d) => { if (d.total) remember(d, 0); });
+      savePos();
+      decks.forEach((d) => pubPv(d));
+      if (cfg.scene === 'slides') paint();
+    }
     const changed = () => { try { opt.onChange && opt.onChange(); } catch (e) {} };
 
     // ---------- the brokers
@@ -182,7 +211,7 @@
       // the host controls everything; a speaker controls the screen only after the host's Start (cfg.live),
       // and before that may only look through their own slides while they are not on the screen
       const boss = d.from === 'host' || cfg.live === dk.id;
-      if (!boss && (on || /^(show|hide|play|pause|restart)$/.test(d.op))) return;
+      if (!boss && (on || /^(show|hide|play|pause|restart|aud)$/.test(d.op))) return;
       if (d.from !== 'host' && /^(show|hide)$/.test(d.op) && opt.locked && opt.locked()) return;   // the opening game is on the screen
       // a tap that comes late, after a later tap of the same remote was already done (it took a slower way): not done
       if (typeof d.c === 'string' && d.c.length < 30 && Number.isInteger(d.k)) {
@@ -200,6 +229,12 @@
           break;
         case 'hide': if (on) hub.setCfg({ scene: 'blank' }); break;   // taken off the screen: black
         case 'play': case 'pause': case 'restart': if (on) video(d.op); break;
+        // a sound file of this folder: plays only while the folder is on the screen; Stop works any time (in the background
+        // it may go on under a poll)
+        case 'aud':
+          if (d.x) { if (spa && spa.d === dk.id) spaDrop(true); }
+          else if (on && Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].k === 'aud' && (d.m === 'slide' || d.m === 'bg')) spaPlay(dk, d.f, d.m);
+          break;
         default: return;
       }
       ack[dk.id] = d.n; pubPv(dk);
@@ -211,6 +246,7 @@
       if ((pos[d.id] || 0) === i) return;
       pos[d.id] = i; ver[d.id] = (ver[d.id] || 0) + 1; remember(d, i); savePos();
       if (isOn(d)) paint();
+      spaCheck();                                      // a sound "with this slide" stops at the next slide
     }
     // ---------- another screen open at the same time: the position that was set last wins on both
     const held = {};                                   // positions that came before this screen has read the folder
@@ -231,7 +267,7 @@
           d.files.forEach((f, k) => { const o = p.fp[k]; if (f.c && Number.isInteger(o) && o >= 0 && o < f.c) m[f.name] = o; });
         }
         ver[d.id] = p.pn; pos[d.id] = to; remember(d, to); savePos();
-        if (to !== i) { if (isOn(d)) paint(); pics(d, 300); }
+        if (to !== i) { if (isOn(d)) paint(); pics(d, 300); spaCheck(); }
       } else if (p.pn < mine || (p.pn === mine && to !== i)) pubPv(d);   // mine is newer: it goes out again and that screen follows
     }
 
@@ -390,14 +426,14 @@
     // the page and a restart of the browser (localStorage): the folder is "connected" in a moment, not after every PDF and
     // video has been opened once more. A file that changed has another signature (size, date) and is looked into again.
     const meta = new Map(), METAK = 'tas3d-meta-' + C.room;
-    try { const o = JSON.parse(localStorage.getItem(METAK) || '{}'); Object.keys(o).forEach((k) => { const m = o[k]; if (m && /^(pdf|img|vid)$/.test(m.k)) meta.set(k, m); }); } catch (e) {}
+    try { const o = JSON.parse(localStorage.getItem(METAK) || '{}'); Object.keys(o).forEach((k) => { const m = o[k]; if (m && /^(pdf|img|vid|aud)$/.test(m.k)) meta.set(k, m); }); } catch (e) {}
     let metaT = 0, metaDirty = false;
     function metaFlush() {
       clearTimeout(metaT); metaT = 0;
       if (!metaDirty) return;
       metaDirty = false;
       const o = {}; let n = 0;
-      [...meta.entries()].reverse().forEach(([k, m]) => { if (n < 600 && /^(pdf|img|vid)$/.test(m.k)) { o[k] = m; n++; } });   // not the "does not open" ones: they get another try
+      [...meta.entries()].reverse().forEach(([k, m]) => { if (n < 600 && /^(pdf|img|vid|aud)$/.test(m.k)) { o[k] = m; n++; } });   // not the "does not open" ones: they get another try
       try { localStorage.setItem(METAK, JSON.stringify(o)); } catch (e) {}
     }
     function metaSave() { metaDirty = true; if (!metaT) metaT = setTimeout(metaFlush, 500); }
@@ -416,6 +452,7 @@
       }
       else if (IMG.test(n)) m = { k: 'img', c: 1, dur: 0, w: '' };
       else if (VID.test(n)) { try { const vl = await videoLength(f); m = { k: 'vid', c: 1, dur: vl.dur, q: vl.q, w: '' }; } catch (e) { m.w = 'This video does not play in this browser. Save it as MP4 (H.264 video, AAC sound).'; } }
+      else if (SND.test(n)) { try { m = { k: 'aud', c: 0, dur: await soundLength(f), w: '' }; } catch (e) { m.w = 'This sound file does not play in this browser. Save it as MP3.'; } }
       else m.w = warnFor(n);
       meta.set(f.sig, m); metaSave();
       return m;
@@ -448,6 +485,14 @@
         let q = 0; try { if (v.captureStream) q = v.captureStream().getAudioTracks().length ? 0 : 1; } catch (e) {}
         return { dur: isFinite(v.duration) ? v.duration : 0, q };
       } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); }
+    }
+    async function soundLength(f) {                    // a sound file: it opens here (or it is "does not play"), and how long it is
+      const a = new Audio(), url = URL.createObjectURL(await f.get());
+      try {
+        a.preload = 'metadata'; a.src = url;
+        await once(a, 'loadedmetadata', 10000);
+        return isFinite(a.duration) ? a.duration : 0;
+      } finally { a.removeAttribute('src'); a.load(); URL.revokeObjectURL(url); }
     }
     async function buildDeck(folder, files) {
       files.sort((a, b) => nat(a.path, b.path));
@@ -555,6 +600,7 @@
           }
           savePos();
           if (cfg.scene === 'slides') paint();
+          spaCheck();                                  // a speaker's sound whose file was taken out of the folder stops
         } else if (qchg) pubDk();
         // somebody chose one of the inner folders instead of the main one
         err = SNDNAME.test(bare(top.name)) || MUSNAME.test(bare(top.name)) || SCRNAME.test(bare(top.name))
@@ -652,7 +698,7 @@
       const v = L.el;
       return !v.paused && !v.ended && !v.muted && v.volume > 0 && hasAudio(v);   // turned down to zero: the music may play
     }
-    const bgMay = () => bgOn && !cur && !slotOpening && !vidSound() && !hushed;   // hushed: the game's prank "restarts the computer"
+    const bgMay = () => bgOn && !cur && !slotOpening && !vidSound() && !hushed && !(spa && !spa.wait);   // hushed: the game's prank "restarts the computer"
     let bgWait = false;
     function bgApply() {                               // the music plays when it is on and nothing else sounds
       const a = bgEl, w = bgOn && !bgMay();
@@ -684,6 +730,61 @@
       bgApply(); pubAu();
     }
     function stopSlot() { slotN++; slotOpening = false; dropSlot(); bgApply(); pubAu(); }
+    // ---------- a speaker's sound file (mp3, wav… in the speaker's folder). The remote plays it one of two ways:
+    // 'slide' — with the slide on the screen now: it stops when that slide changes or the slides leave the screen;
+    // 'bg' — in the background: it goes on through the slides (and through a poll or the black screen) until it ends,
+    // Stop, or the talk ends (the host's Stop, or Start of another speaker); while a video with sound plays, it waits.
+    // One at a time; the host's music waits while it plays. "loop" in the name: round and round, as with videos.
+    let spa = null, spaN = 0;
+    function spaKey(dk) { return dk && dk.total ? keyOf(dk, at(dk)) : ''; }
+    function spaDrop(fade) {
+      const me = spa; spa = null; spaN++;
+      if (!me) return;
+      const a = me.a, url = me.url, end = () => { try { a.pause(); } catch (e) {} a.removeAttribute('src'); try { a.load(); } catch (e) {} URL.revokeObjectURL(url); };
+      if (a && fade && !a.paused && a.volume > 0) {     // a short fade, not a click
+        const v0 = a.volume, t0 = Date.now(), iv = setInterval(() => { const k = (Date.now() - t0) / 350; if (k >= 1) { clearInterval(iv); end(); } else { try { a.volume = v0 * (1 - k); } catch (e) {} } }, 30);
+      } else if (a) end(); else URL.revokeObjectURL(url);
+      bgApply();
+      if (byId[me.d]) pubPv(byId[me.d]);
+    }
+    function spaEl(me, from) {
+      const a = new Audio(me.url);
+      a.volume = 1; a.loop = LOOP.test(me.name.split('/').pop().replace(/\.[a-z0-9]+$/i, ''));
+      a.addEventListener('ended', () => { if (spa === me && me.a === a) spaDrop(false); });
+      a.addEventListener('loadedmetadata', () => { if (from) { try { a.currentTime = from; } catch (e) {} } });
+      ['play', 'pause'].forEach((ev) => a.addEventListener(ev, () => { if (spa === me && me.a === a && byId[me.d]) pubPv(byId[me.d]); }));
+      me.a = a;
+      if (!me.wait) playAudio(a);                      // not allowed yet (nobody clicked on the screen): it plays after the click
+    }
+    async function spaPlay(dk, k, m) {
+      const f = dk.files[k]; if (!f || f.k !== 'aud') return;
+      spaDrop(false);
+      const n = spaN;
+      let file = null; try { file = await f.get(); } catch (e) {}
+      if (n !== spaN || !file) return;                 // another sound or Stop meanwhile, or the file is gone
+      const me = { d: dk.id, name: f.name, m, key: spaKey(dk), live: cfg.live, url: URL.createObjectURL(file), a: null, wait: false };
+      spa = me; spaEl(me, 0);
+      spaCheck(); bgApply(); pubPv(dk);
+    }
+    function spaFile(me) { const dk = byId[me.d]; if (!dk) return -1; for (let k = 0; k < dk.files.length; k++) if (dk.files[k].name === me.name && dk.files[k].k === 'aud') return k; return -1; }
+    function spaCheck() {                              // after every change of the slide, the scene, the talk, the folder
+      const me = spa; if (!me) return;
+      const dk = byId[me.d];
+      if (!dk || spaFile(me) < 0) return spaDrop(true);                     // the file is no longer in the folder
+      if ((cfg.live || '') !== (me.live || '')) return spaDrop(true);        // the talk is over, or another one started
+      if (me.m === 'slide' && (!isOn(dk) || spaKey(dk) !== me.key)) return spaDrop(true);
+      const w = me.m === 'bg' && vidSound();
+      if (w !== me.wait) {
+        me.wait = w;
+        if (me.a) { if (w) { if (!me.a.paused) me.a.pause(); } else if (me.a.paused && !me.a.ended && !soundBlocked) playAudio(me.a); }
+        bgApply(); pubPv(dk);
+      }
+    }
+    function spaState(id) {                            // for the remotes: which sound of this folder plays, and how
+      const me = spa; if (!me || me.d !== id) return undefined;
+      const k = spaFile(me); if (k < 0) return undefined;
+      return { f: k, m: me.m, w: me.wait ? 1 : 0, pl: me.a && !me.a.paused ? 1 : 0, b: soundBlocked ? 1 : 0 };
+    }
     function bgEl2(url, from) {                         // the <audio> of the music
       const a = new Audio(url);
       a.volume = bgLevel();
@@ -716,11 +817,13 @@
     function reopen(which) {
       if (which === 'bg' && bgEl) { const old = bgEl, at = old.currentTime || 0, url = old.src; bgEl = null; try { old.pause(); } catch (e) {} bgEl2(url, at); }
       if (which === 'slot' && cur) { const old = cur.a, at = old.currentTime || 0; try { old.pause(); } catch (e) {} slotEl(cur, at); }
+      if (which === 'spa' && spa && spa.a) { const old = spa.a, at = old.currentTime || 0; try { old.pause(); } catch (e) {} spaEl(spa, at); }
     }
     function soundWatch() {
+      spaCheck();                                      // its rules hold also while the sound is not allowed yet
       if (soundBlocked) return;
       bgApply();                                       // a video's sound track shows only once it plays
-      const want = [['slot', cur && cur.a, !!cur], ['bg', bgEl, bgMay()]];
+      const want = [['slot', cur && cur.a, !!cur], ['bg', bgEl, bgMay()], ['spa', spa && spa.a, !!spa && !spa.wait]];
       for (const [which, a, on] of want) {
         if (!a || !on || a.ended) continue;
         if (a.paused) { a.still = 0; playAudio(a); continue; }
@@ -730,7 +833,7 @@
       }
     }
     setInterval(soundWatch, 1000);
-    try { navigator.mediaDevices.addEventListener('devicechange', () => { setTimeout(() => { if (cur) reopen('slot'); if (bgEl && bgMay()) reopen('bg'); }, 300); }); } catch (e) {}
+    try { navigator.mediaDevices.addEventListener('devicechange', () => { setTimeout(() => { if (cur) reopen('slot'); if (bgEl && bgMay()) reopen('bg'); if (spa && !spa.wait) reopen('spa'); }, 300); }); } catch (e) {}
     // the play / pause keys of the keyboard and of headphones do nothing to the screen: the host panel is in charge
     try { ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack'].forEach((k) => { try { navigator.mediaSession.setActionHandler(k, () => {}); } catch (e) {} }); } catch (e) {}
     function sound(d) {
@@ -876,7 +979,8 @@
         const d = byId[id]; if (!d) return;          // the folder list may have been read again meanwhile
         const i = at(d);
         keep(B + '/pv/' + id, { sn, st: T0, seq: ++seq, t: Date.now(), pn: ver[id] || 0, i, total: d.total, it: info(d, i), nx: info(d, i + 1), v: videoState(d, i), ack: ack[id] || '',
-          fp: d.files.map((f) => placeIn(d, f)) });   // where each file was left: a file from the list continues there
+          fp: d.files.map((f) => placeIn(d, f)),        // where each file was left: a file from the list continues there
+          au: spaState(id) });                          // a sound file of this folder that plays now
         pics(d, 300);
       }, 40);
     }
@@ -961,9 +1065,9 @@
           await once(v, 'loadeddata', 10000);
           ['play', 'pause', 'ended', 'volumechange'].forEach((ev) => v.addEventListener(ev, () => {
             if (ev === 'volumechange' && L.fading) return;      // the fade at the end changes the volume 25 times a second: nothing to tell
-            const dd = byId[cfg.deck]; if (dd && shown === L) pubPv(dd); bgApply();
+            const dd = byId[cfg.deck]; if (dd && shown === L) pubPv(dd); bgApply(); spaCheck();
           }));
-          v.addEventListener('playing', () => { setTimeout(bgApply, 250); setTimeout(() => { const dd = byId[cfg.deck]; if (dd && shown === L) pubPv(dd); }, 2200); });   // the music waits under a video with sound; "no sound track" is known after a moment
+          v.addEventListener('playing', () => { setTimeout(() => { bgApply(); spaCheck(); }, 250); setTimeout(() => { const dd = byId[cfg.deck]; if (dd && shown === L) pubPv(dd); }, 2200); });   // the music waits under a video with sound; "no sound track" is known after a moment
           // paused by something other than the host (the browser pauses a silent video when its window goes behind
           // another program; a play / pause key): it plays on
           v.addEventListener('pause', () => { if (L.want && shown === L && !v.ended) setTimeout(() => { if (L.want && shown === L && v.paused && !v.ended) playV(v, L.quiet); }, 120); });
@@ -1013,9 +1117,14 @@
       else shown = null;
       const keep = new Set([keyOf(d, i)]);
       for (const j of [i - 1, i + 1, i + 2]) if (j >= 0 && j < d.total) keep.add(keyOf(d, j));
+      // the page of the file the speaker came from (a PDF left for a video): ready, so going back to it is instant
+      const pf = prevF[d.id] ? d.files.find((f) => f.c && f.name === prevF[d.id]) : null;
+      const pj = pf && d.items[i][0] !== d.files.indexOf(pf) ? pf.from + placeIn(d, pf) : -1;
+      if (pj >= 0 && pj < d.total) keep.add(keyOf(d, pj));
       [...layers.values()].forEach((x) => { if (!keep.has(x.key) && x !== shown) dropL(x); });
       if (i + 1 < d.total) prepare(d, i + 1);         // the next slides are ready before they are asked for
       setTimeout(() => { if (t !== tok) return; if (i + 2 < d.total) prepare(d, i + 2); if (i > 0) prepare(d, i - 1); }, 250);
+      if (pj >= 0 && pj < d.total) setTimeout(() => { if (t === tok) prepare(d, pj); }, 900);   // after the slide itself has settled
     }
     // the end of a video that is not a loop: over the last FADE seconds the picture goes to black and the sound to silence,
     // following the video's own time (a pause holds it, "From the start" brings it back). Ended: black.
@@ -1074,7 +1183,8 @@
       }
       if (!was) return;
       bgApply();                                       // the background music that was asked for before the click
-      changed(); pubSa(); pubAu(); const d = byId[cfg.deck]; if (d) pubPv(d);
+      if (spa && spa.a && !spa.wait && spa.a.paused && !spa.a.ended) playAudio(spa.a);   // and a speaker's sound
+      changed(); pubSa(); pubAu(); const d = byId[cfg.deck]; if (d) pubPv(d); if (spa && byId[spa.d] && spa.d !== cfg.deck) pubPv(byId[spa.d]);
     }
     ['pointerdown', 'mousedown', 'touchend', 'click'].forEach((ev) => document.addEventListener(ev, soundOn, true));
     document.addEventListener('keydown', () => setTimeout(soundOn, 0), true);
@@ -1136,6 +1246,7 @@
         v = !!v; if (v === hushed) return;
         hushed = v;
         if (v && (cur || slotOpening)) stopSlot();
+        if (v && spa) spaDrop(false);
         bgApply();
       },
       // the prank's sound from the folder "Sound/Game", if there is one for it: true = it plays (the page makes none then)
@@ -1154,6 +1265,7 @@
       useHandle: (h) => useHandle(h, false),         // tests (headless Chrome here cannot keep a folder in IndexedDB)
       // what the screen shows (from the host's settings); called on every change
       setCfg(c) {
+        roundCheck();                                  // the host's Reset: every speaker from the first slide
         const before = cfg.scene === 'slides' ? cfg.deck : '';
         cfg = { scene: c.scene, deck: c.deck || '', live: c.live || '' };
         // the host pressed Start for a speaker (a change that came from the servers: at > 0, not the defaults this page
@@ -1176,6 +1288,7 @@
           if (now) { const d = byId[now]; if (d) { paint(); setTimeout(() => pubPv(d), 200); } }
           if (before && byId[before]) pubPv(byId[before]);
         }
+        spaCheck();                                    // a speaker's sound: the slides left the screen, the talk ended
       },
       has: (id) => !!(byId[id] && byId[id].total),
       // keys and the clicker on this computer
@@ -1200,7 +1313,8 @@
       quizAns: (i) => (quiz[i] ? quiz[i].a : ''),
       // the folders, for the list in this computer's Settings (showing one works without the internet)
       list: () => decks.map((d) => ({ id: d.id, name: d.name, total: d.total, sp: !!d.sp, ho: !!d.ho })),
-      _decks: () => decks
+      _decks: () => decks,
+      _shown: () => (shown && cfg.scene === 'slides' ? shown.key : '')   // tests: the slide drawn on the screen now
     };
   };
 })();

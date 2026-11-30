@@ -793,7 +793,11 @@
       state: S,
       up: up,
       links: links.length,
-      // Reset: a new round — check-ins, questions, the poll and the question on the screen start from zero; phones go back to check-in
+      // Reset: a new round — check-ins, questions, the poll and the question on the screen start from zero; phones go back to check-in.
+      // Since 30.11 the whole event starts from zero (the organizer: "everything counted from zero when I begin"): also the
+      // reactions counted here, the last scores of the game and the quiz, the speaker on the screen (Start → nobody). The
+      // screen sees the new round and puts every speaker's slides back to the first one (slides.js); the host panel resets
+      // the talk timer. Not touched: the photos (files in Drive), the folder on the screen, the settings, the speakers' links.
       reset: function () {
         var ids = Object.keys(S.db.seen);
         clearVotes();
@@ -805,9 +809,15 @@
         links.forEach(function (L) { if (L.c && L.c.ok) pushRound(L); });
         pub(B + '/show', '', { qos: 1, retain: true }); S.show = '';
         setNow({ k: 'none' });
-        if (S.cfg.scene === 'poll' || S.cfg.scene === 'game') api.setCfg({ scene: 'checkin' });
+        var cf = {};
+        if (S.cfg.scene === 'poll' || S.cfg.scene === 'game') cf.scene = 'checkin';
+        if (S.cfg.live) cf.live = '';                  // nobody presents: the next speaker is started again
+        if (cf.scene || cf.live === '') api.setCfg(cf);
         if (S.game.st !== 'off') api.setGame({ st: 'off' });
         if (S.quiz.st !== 'off') api.setQuiz({ st: 'off' });
+        Object.keys(S.rx).forEach(function (k) { S.rx[k] = 0; });
+        S.gs = null; S.qz = null; S.qw = null;          // the last scores of the game and the quiz leave the servers too
+        pub(B + '/gs', '', { retain: true }); pub(B + '/qs', '', { retain: true }); pub(B + '/qw', '', { qos: 1, retain: true });
         picked = {}; S.pickSeen = {}; if (S.pick.id) setPick('', []); else savePick();
         api.clearTeams();
         if (S.an.id) setAn('', '');                    // an announcement left from a rehearsal does not stay on the phones

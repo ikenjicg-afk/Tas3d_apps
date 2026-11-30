@@ -391,6 +391,14 @@
     '.dk-files .w{grid-column:2/-1;color:var(--orange);font-size:14px;line-height:1.35}' +
     '.dk-files .r{grid-column:2/-1;color:var(--mute);font-size:14px;line-height:1.35}' +
     '.dk-files li.cur button{box-shadow:inset 3px 0 0 var(--orange);padding-left:10px}' +
+    '.dk-files li.au{padding:14px 0}.dk-files li.au.cur{box-shadow:inset 3px 0 0 var(--orange);padding-left:10px}' +
+    '.dk-files .ah{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:baseline}' +
+    '.dk-files li.au.cur .n{color:var(--orange)}' +
+    '.dk-files .ab{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0 38px}.dk-files .ab .r{color:var(--mute);font-size:14px}' +
+    '.dk-files .ab .dk-b{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:44px;padding:0 14px;background:#242423;color:var(--fg);font-size:12px;text-align:center;white-space:nowrap}' +
+    '.dk-files .ab .dk-b.o{background:var(--orange);color:#fff}' +
+    '.dk-au{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 8px 8px 12px;border:1px solid var(--orange);background:#1a120f;font-size:14px;line-height:1.35}' +
+    '.dk-au[hidden]{display:none}.dk-au span{overflow-wrap:anywhere}' +
     '.dk-files li.cur .n{color:var(--orange)}';
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -399,7 +407,7 @@
   function late(ms) { return GLOW > 0 && ms >= GLOW; }
   function clock(ms) { var s = Math.floor((+ms || 0) / 1000); return ('0' + Math.floor(s / 60)).slice(-2 - (s >= 6000 ? 1 : 0)) + ':' + ('0' + s % 60).slice(-2); }   // 00:00 … 99:59, 100:00
   var WATCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.8M9.6 2.6h4.8M12 2.6v3.9M18.3 7.7l1.4-1.4"/></svg>';
-  function count(f) { return f.k === 'pdf' ? f.c + (f.c === 1 ? ' slide' : ' slides') : f.k === 'vid' ? 'video' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : f.k === 'img' ? 'picture' : ''; }
+  function count(f) { return f.k === 'pdf' ? f.c + (f.c === 1 ? ' slide' : ' slides') : f.k === 'vid' ? 'video' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : f.k === 'img' ? 'picture' : f.k === 'aud' ? 'sound' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : ''; }
   function what(it) {                                   // "file.pdf · page 3 of 12"
     if (!it) return '';
     return it.n + (it.k === 'pdf' && it.c > 1 ? ' · page ' + (it.p + 1) + ' of ' + it.c : it.k === 'vid' ? ' · video' : '');
@@ -424,6 +432,17 @@
     var open = '';
     if (!host) { try { open = localStorage.getItem(MY) || ''; } catch (e) {} cl.watch(open); }
     var pend = null;                                    // the last command, until the screen confirms it: {n, at, i}
+    // where this remote has itself sent each file of the open folder (file → page in it), until the screen's own report
+    // has caught up: after → → and a jump to the video, the PDF continues on the page this remote went to, even when the
+    // screen's report of it has not come back yet (a slow connection). Given up 8 s after the last command.
+    var mem = null;                                     // {d: folder, n: last command, at, o: {file: page in it}}
+    function memFresh(p) { return !!(mem && mem.d === open && p && p.ack !== mem.n && Date.now() - mem.at < 8000); }
+    function placeOf(d, p, k) {                          // the page file k of the open folder continues on (0 = its first)
+      var o = memFresh(p) && mem.o[k] != null ? mem.o[k] : Array.isArray(p.fp) && p.fp.length === d.files.length ? p.fp[k] : 0;
+      var f = d.files[k];
+      return typeof o === 'number' && o % 1 === 0 && f && f.c ? Math.max(0, Math.min(f.c - 1, o)) : 0;
+    }
+    function fileOf(d, i) { for (var k = 0; k < d.files.length; k++) { var f = d.files[k]; if (f.c && i >= f.from && i < f.from + f.c) return k; } return -1; }
     var pixFor = '', pixAt = 0;                          // a slide whose picture is missing here, and since when
 
     root.innerHTML = '';
@@ -458,6 +477,9 @@
     play.type = restart.type = 'button';
     var show = add(deck, 'button', 'dk-b o dk-show', 'show', 'Show on the screen'); show.type = 'button';
     add(deck, 'p', 'dk-note', 'note');
+    // a sound file of this folder that plays now (it may be far down in the list): what and how, and Stop right here
+    var aub = add(deck, 'div', 'dk-au', 'au'); add(aub, 'span', '', 'auT');
+    var auStop = add(aub, 'button', 'dk-b sm', 'auStop', 'Stop the sound'); auStop.type = 'button'; aub.hidden = true;
     var nx = add(deck, 'div', 'dk-nx', 'nx'); add(nx, 'span', 'th', 'nxt'); var nxp = add(nx, 'p', '', 'nxp');
     add(deck, 'p', 'dk-fh', '', 'Files in this folder');
     add(deck, 'ol', 'dk-files', 'files');
@@ -472,7 +494,7 @@
     function find(id) { var d = decks(); for (var i = 0; i < d.length; i++) if (d[i].id === id) return d[i]; return null; }
     function onScreen(id) { return S.cfg.scene === 'slides' && S.cfg.deck === id; }
     function choose(id) {
-      open = id; pend = null;
+      open = id; pend = null; mem = null;
       if (!host) { try { if (id) localStorage.setItem(MY, id); else localStorage.removeItem(MY); } catch (e) {} cl.watch(id); }
       render(); window.scrollTo(0, 0);
     }
@@ -501,17 +523,18 @@
           // the file it is in already: the screen stays where it is (it is asked "that file", and it is there), so a
           // remote that has not yet heard of the last step on the screen's own clicker does not move it back
           if (base >= f.from && base < f.from + f.c) { to = base; stay = true; }
-          else {
-            var o = Array.isArray(p.fp) && p.fp.length === d.files.length ? p.fp[extra.f] : 0;
-            to = f.from + (typeof o === 'number' && o % 1 === 0 ? Math.max(0, Math.min(f.c - 1, o)) : 0);
-          }
+          else to = f.from + placeOf(d, p, extra.f);
         }
       }
       var n = to != null && !stay ? cl.cmd('go', open, { i: to }) : cl.cmd(op, open, extra);
       pend = { n: n, at: Date.now(), file: op === 'file' };
       [1200, 2500, 4500, 7000].forEach(function (ms) { setTimeout(function () { if (pend && pend.n === n) cl.resend(n); }, ms); });
       // shown at once (the picture of the next slide is already here); the screen confirms in a moment
-      if (to != null) pend.i = to;
+      if (to != null) {
+        pend.i = to;
+        var fk = fileOf(d, to);
+        if (fk >= 0) { if (!memFresh(p)) mem = { d: open, o: {} }; mem.o[fk] = to - d.files[fk].from; mem.n = n; mem.at = Date.now(); }
+      }
       render();
     }
     // the host panel asks before anything that changes what the hall sees
@@ -523,6 +546,12 @@
     next.addEventListener('click', function () { command('next'); });
     play.addEventListener('click', function () { var p = S.pv[open]; command(p && p.v && p.v.play ? 'pause' : 'play'); });
     restart.addEventListener('click', function () { command('restart'); });
+    auStop.addEventListener('click', function () { command('aud', { x: 1 }); });   // stopping a sound changes nothing on the screen: no question
+    // a sound file: with the slide on the screen (stops at the next slide), or in the background (plays on through the slides)
+    function playSound(f, k, m) {
+      var go = function () { command('aud', { f: k, m: m }); };
+      if (host) ask('Play “' + f.n + '” ' + (m === 'bg' ? 'in the background' : 'with this slide'), go); else go();
+    }
     show.addEventListener('click', function () {
       var op = onScreen(open) ? 'hide' : 'show';
       ask(op === 'show' ? 'Show on the screen' : 'Take off the screen', function () { command(op); });
@@ -670,9 +699,18 @@
       show.className = 'dk-b dk-show' + (isOn ? '' : ' o');
       show.disabled = !can;
       var note = '';
-      if (vid && !isOn) note = 'The video plays when the slides are on the screen.';
+      var snd = !!(d && d.files.some(function (f) { return f.k === 'aud'; }));
+      if (!isOn && (vid || (snd && ctl))) note = (vid ? 'The video' + (snd ? ' and the sound files play' : ' plays') : 'The sound files play') + ' when the slides are on the screen.';
       else if (p && p.v && p.v.mute && isOn) note = 'The video plays without sound: someone has to click once on the screen computer.';
       R.note.textContent = note;
+      // ---- a sound file of this folder that plays now
+      var au = fits && p.au && d.files[p.au.f] && d.files[p.au.f].k === 'aud' ? p.au : null;
+      aub.hidden = !au;
+      if (au) {
+        R.auT.textContent = '♪ ' + d.files[au.f].n + ' · ' + (au.b ? 'waits for one click on the screen computer' : au.w ? 'waits while the video plays'
+          : au.m === 'bg' ? 'playing in the background' : 'playing with this slide (stops at the next slide)');
+        auStop.disabled = !lv || !ctl;
+      }
       // ---- next
       var nxi = itemAt(d, i + 1);
       R.nx.hidden = !d || !total;
@@ -683,12 +721,31 @@
       nxp.appendChild(document.createTextNode(i + 1 >= total ? 'This is the last slide.' : nxi ? what(nxi) : ''));
       // ---- files
       // where each other presentation was left (from the screen): it opens there again
-      var fp = fits && Array.isArray(p.fp) && p.fp.length === d.files.length ? p.fp : null, cf = it ? it.f : -1;
-      var fh = (d ? d.files : []).map(function (f, k) { var o = fp ? fp[k] : 0; return k !== cf && f.k === 'pdf' && f.c > 1 && typeof o === 'number' && o > 0 && o < f.c ? o : 0; });
-      var fsig = JSON.stringify([d && d.files, it && it.f, fh]);
+      var cf = it ? it.f : -1;
+      var fh = (d ? d.files : []).map(function (f, k) { return fits && k !== cf && f.k === 'pdf' && f.c > 1 ? placeOf(d, p, k) : 0; });
+      var fsig = JSON.stringify([d && d.files, it && it.f, fh, au ? [au.f, au.m] : 0]);
       if (fsig !== shownFiles) {
         shownFiles = fsig; R.files.innerHTML = '';
         (d ? d.files : []).forEach(function (f, k) {
+          if (f.k === 'aud') {                           // a sound: two ways to play it (or Stop while it plays)
+            var la = el('li', 'au' + (au && au.f === k ? ' cur' : '')), hd = el('div', 'ah');
+            hd.appendChild(el('span', 'i', String(k + 1))); hd.appendChild(el('span', 'n', f.n)); hd.appendChild(el('span', 'c', count(f)));
+            la.appendChild(hd);
+            var ab = el('div', 'ab');
+            if (au && au.f === k) {
+              var sb2 = el('button', 'dk-b sm o', 'Stop'); sb2.type = 'button'; sb2.setAttribute('data-au', 'x');
+              sb2.addEventListener('click', function () { command('aud', { x: 1 }); });
+              ab.appendChild(sb2); ab.appendChild(el('span', 'r', au.m === 'bg' ? 'In the background' : 'With this slide'));
+            } else {
+              [['slide', '▶ With this slide'], ['bg', '▶ In the background']].forEach(function (x) {
+                var pb = el('button', 'dk-b sm', x[1]); pb.type = 'button'; pb.setAttribute('data-au', x[0]);
+                pb.addEventListener('click', function () { playSound(f, k, x[0]); });
+                ab.appendChild(pb);
+              });
+            }
+            la.appendChild(ab); R.files.appendChild(la);
+            return;
+          }
           var li = el('li', it && it.f === k ? 'cur' : ''), b = el('button'); b.type = 'button';
           b.appendChild(el('span', 'i', String(k + 1))); b.appendChild(el('span', 'n', f.n)); b.appendChild(el('span', 'c', count(f)));
           if (fh[k]) b.appendChild(el('span', 'r', 'Continues at page ' + (fh[k] + 1)));
@@ -697,9 +754,11 @@
           else { b.setAttribute('data-ok', '1'); b.addEventListener('click', function () { if (onScreen(open)) ask('Go to “' + f.n + '”', function () { command('file', { f: k }); }); else command('file', { f: k }); }); }
           li.appendChild(b); R.files.appendChild(li);
         });
-        if (d && !d.files.length) { var li0 = el('li'); li0.appendChild(el('p', 'dk-empty', 'No files yet. PDF, pictures (JPG, PNG) and videos (MP4) go into this folder on the screen computer.')); R.files.appendChild(li0); }
+        if (d && !d.files.length) { var li0 = el('li'); li0.appendChild(el('p', 'dk-empty', 'No files yet. PDF, pictures (JPG, PNG), videos (MP4) and sound (MP3, WAV) go into this folder on the screen computer.')); R.files.appendChild(li0); }
       }
       R.files.querySelectorAll('button[data-ok]').forEach(function (b) { b.disabled = !step; });
+      // a sound plays only while the slides are on the screen, from the host or the speaker after Start; Stop any time
+      R.files.querySelectorAll('button[data-au]').forEach(function (b) { b.disabled = !lv || !ctl || (b.getAttribute('data-au') !== 'x' && !(isOn && can)); });
     }
     render();
     return { client: cl, open: choose, render: render };

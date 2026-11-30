@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '2efb09b7e7';</script>
+<script>window.TAS3D_BUILD = 'ae4a1cbdaa';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -213,6 +213,7 @@ section.pane{margin-top:24px}
 .rows div.lead i b{background:var(--orange)}
 .box{margin-top:24px;padding:16px;background:var(--card);border:1px solid #262625}
 .box p+p,.box p+.b,.box .b+p{margin-top:10px}
+.box p small{display:block;margin-top:6px;color:var(--mute);font-size:13px;line-height:1.35}
 .box .b{display:flex;gap:8px;flex-wrap:wrap}
 .hint{color:var(--mute);font-size:14px}
 
@@ -327,7 +328,9 @@ h2.sec{margin-top:30px;font-size:22px}
     <p class="big" id="total">0</p>
     <div class="rows" id="roles"></div>
     <div class="box">
-      <p><b>Reset</b> — start from zero.</p>
+      <p><b>Reset</b> — the whole event starts from zero: check-ins, questions, polls and votes, Random and teams,
+        the announcement, the game and the quiz, the talk timer, and every speaker’s slides back to the first page.
+        <small>Stay as they are: the photos (they are in Drive), the folder on the screen, sound and settings, the speakers’ links.</small></p>
       <div class="b"><button type="button" class="btn" id="reset">Reset</button></div>
     </div>
   </section>
@@ -536,8 +539,8 @@ h2.sec{margin-top:30px;font-size:22px}
 </main>
 <script src="../assets/config.js?v=9dc2df51"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=97b7aa1c"></script>
-<script src="../assets/deck.js?v=323253bd"></script>
+<script src="../assets/hub.js?v=55f929b9"></script>
+<script src="../assets/deck.js?v=ef7de7dc"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -684,7 +687,8 @@ h2.sec{margin-top:30px;font-size:22px}
     $('warnYes').addEventListener('click', function () { if (Date.now() - warnAt < 400) return; var f = warnGo; warnClose(); if (f) f(); });
 
     var nudgeAt = 0;                                     // "a newer version is out: look now" for the screen (see render)
-    twoClick($('reset'), 'Reset', 'Reset for sure?', function () { guard('Reset', function () { hub.reset(); }, 'game'); });
+    // the whole event from zero (hub.reset); the talk timer too — the screen puts the slides back to the first page itself
+    twoClick($('reset'), 'Reset', 'Reset everything?', function () { guard('Reset', function () { hub.reset(); if (dc) dc.timer('reset'); }, 'game'); });
 
     // ---- polls
     C.polls.forEach(function (p) {
