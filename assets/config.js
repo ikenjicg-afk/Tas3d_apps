@@ -131,6 +131,63 @@ window.TAS3D_CHECKIN = {
       { id: 'closing', from: '20:09', to: '20:25', kind: 'info', title: 'Closing and group photo', say: 'Thank you for this day. Please stay for the photo.' }
     ]
   },
+  // the host's tab Day (30.11.2026): the plan of 3 December step by step, by the programme above. Each step is one big button
+  // in the panel that presses the same thing as the other tabs (with the same "Change the screen?" question); nothing new
+  // for the guests or the screen. Anything can be done by hand in the other tabs as before.
+  // A step: { k: what, at: when, … }. k:
+  //   announce — the item on the guests' phones (as Slides → Announce; two taps)
+  //   start    — the speaker's folder gets the screen (Slides → Start) and his timer starts; deck: a part of the folder name
+  //              if it does not contain the speaker's name
+  //   stop     — Stop: the talk is over (the timer stops)
+  //   poll     — a ready-made poll from `polls` above, by its question (q), for everyone
+  //   scene    — what the screen shows: s: 'checkin' | 'blank' | 'logo' | 'polls' (all poll results)
+  //   music    — the background music: on: true (play) | false (pause)
+  //   host     — opens your folder "Host" in Slides (the opening video: press "Show on the screen" there)
+  //   game | quiz | random | qa | photos — opens that tab (Game → Render, Quiz, Random, Q&A; Photos): you go on there
+  //   note     — only a reminder (t: the text); a tap marks it done
+  // at: 'start' (default) | 'end' | 'end-5' (5 min before the item's end) | 'start+10' — counted from when the item really
+  //   started (its first step), so a late start moves its reminders too. t: your own text for the button (optional).
+  // talk: the steps of every talk that has no steps of its own in `items`.
+  day: {
+    talk: [
+      { k: 'announce' },
+      { k: 'start' },
+      { k: 'qa', at: 'end-5' },
+      { k: 'stop', at: 'end' },
+      { k: 'poll', q: 'How was this talk?', at: 'end' }
+    ],
+    items: {
+      doors: [{ k: 'scene', s: 'checkin' }, { k: 'music', on: true }],
+      opening: [
+        { k: 'announce' },
+        { k: 'music', on: false },
+        { k: 'host', t: 'Opening video' },
+        { k: 'game', t: 'The opening game: Render' },
+        { k: 'poll', q: 'Where are you from?' },
+        { k: 'poll', q: 'Is this your first TAS3D?' }
+      ],
+      coffee: [
+        { k: 'announce' },
+        { k: 'music', on: true },
+        { k: 'scene', s: 'checkin' },
+        { k: 'note', at: 'end-3', t: '3 minutes left: call the guests back' },
+        { k: 'music', on: false, at: 'end' }
+      ],
+      promptx: [
+        { k: 'announce' },
+        { k: 'start' },
+        { k: 'random', at: 'end-10', t: 'The prize draw: Random' },
+        { k: 'stop', at: 'end' }
+      ],
+      panel: [{ k: 'announce' }, { k: 'qa', t: 'Questions to the panel' }],
+      closing: [
+        { k: 'announce' },
+        { k: 'scene', s: 'polls', t: 'All poll results on the screen' },
+        { k: 'music', on: true },
+        { k: 'note', t: 'The group photo' }
+      ]
+    }
+  },
   // the guests' photo feed (tab Photos): the Google Apps Script web app in the organizer's account (ikenji.cg@gmail.com),
   //   project "TAS3D Photos", folder "TAS3D 2026 Photos" in his Drive; see tools/photos-apps-script/. Empty url = no tab.
   //   The host hides a photo with the admin code (script property ADMIN), typed once in the host panel — not kept here.
