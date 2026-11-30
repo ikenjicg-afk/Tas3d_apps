@@ -389,6 +389,7 @@
     '.dk-files .n{font-size:17px;overflow-wrap:anywhere}' +
     '.dk-files .c{color:var(--mute);font-size:14px;white-space:nowrap}' +
     '.dk-files .w{grid-column:2/-1;color:var(--orange);font-size:14px;line-height:1.35}' +
+    '.dk-files .r{grid-column:2/-1;color:var(--mute);font-size:14px;line-height:1.35}' +
     '.dk-files li.cur button{box-shadow:inset 3px 0 0 var(--orange);padding-left:10px}' +
     '.dk-files li.cur .n{color:var(--orange)}';
 
@@ -479,19 +480,35 @@
     function setLive(id) { if (opt.setLive) opt.setLive(id); }
     function command(op, extra) {
       if (!open || !cl.live()) return;
-      var d = find(open), p = S.pv[open], was = pend, to = null;
+      var d = find(open), p = S.pv[open], was = pend, to = null, stay = false;
+      if (was && (Date.now() - was.at > 10000 || (p && p.ack === was.n))) was = pend = null;   // confirmed already
       // the slide to go to is counted here, from the slide this remote shows (a tap before the screen has confirmed the
       // last one moves on), and the screen is told the number: "slide 7", not "one further". So a tap that is sent
       // twice, or lost while the next one arrives, or reaches two screens, still ends on the same slide everywhere.
       if (p && d && p.total === d.total) {
         var base = was && was.i != null ? was.i : p.i;
-        if (op === 'next' && base + 1 < d.total) to = base + 1;
-        if (op === 'prev' && base > 0) to = base - 1;
-        if (op === 'file' && d.files[extra.f]) to = d.files[extra.f].from;
-        if ((op === 'next' || op === 'prev') && to == null) return;   // already at the first / the last slide
+        if (op === 'next' || op === 'prev') {
+          if (was && was.i == null && was.file) return;   // a file is still being opened and its slide is not known here yet
+          if (op === 'next' && base + 1 < d.total) to = base + 1;
+          if (op === 'prev' && base > 0) to = base - 1;
+          if (to == null) return;                         // already at the first / the last slide
+        }
+        // a file from the list continues where it was left (the screen tells where: pv.fp); the file this remote is in
+        // stays where it is. An older screen (no fp): the file's first slide, as before.
+        if (op === 'file') {
+          var f = d.files[extra && extra.f];
+          if (!f || !f.c) return;
+          // the file it is in already: the screen stays where it is (it is asked "that file", and it is there), so a
+          // remote that has not yet heard of the last step on the screen's own clicker does not move it back
+          if (base >= f.from && base < f.from + f.c) { to = base; stay = true; }
+          else {
+            var o = Array.isArray(p.fp) && p.fp.length === d.files.length ? p.fp[extra.f] : 0;
+            to = f.from + (typeof o === 'number' && o % 1 === 0 ? Math.max(0, Math.min(f.c - 1, o)) : 0);
+          }
+        }
       }
-      var n = to != null && op !== 'file' ? cl.cmd('go', open, { i: to }) : cl.cmd(op, open, extra);
-      pend = { n: n, at: Date.now() };
+      var n = to != null && !stay ? cl.cmd('go', open, { i: to }) : cl.cmd(op, open, extra);
+      pend = { n: n, at: Date.now(), file: op === 'file' };
       [1200, 2500, 4500, 7000].forEach(function (ms) { setTimeout(function () { if (pend && pend.n === n) cl.resend(n); }, ms); });
       // shown at once (the picture of the next slide is already here); the screen confirms in a moment
       if (to != null) pend.i = to;
@@ -665,12 +682,16 @@
       nxp.appendChild(el('b', '', 'Next'));
       nxp.appendChild(document.createTextNode(i + 1 >= total ? 'This is the last slide.' : nxi ? what(nxi) : ''));
       // ---- files
-      var fsig = JSON.stringify([d && d.files, it && it.f]);
+      // where each other presentation was left (from the screen): it opens there again
+      var fp = fits && Array.isArray(p.fp) && p.fp.length === d.files.length ? p.fp : null, cf = it ? it.f : -1;
+      var fh = (d ? d.files : []).map(function (f, k) { var o = fp ? fp[k] : 0; return k !== cf && f.k === 'pdf' && f.c > 1 && typeof o === 'number' && o > 0 && o < f.c ? o : 0; });
+      var fsig = JSON.stringify([d && d.files, it && it.f, fh]);
       if (fsig !== shownFiles) {
         shownFiles = fsig; R.files.innerHTML = '';
         (d ? d.files : []).forEach(function (f, k) {
           var li = el('li', it && it.f === k ? 'cur' : ''), b = el('button'); b.type = 'button';
           b.appendChild(el('span', 'i', String(k + 1))); b.appendChild(el('span', 'n', f.n)); b.appendChild(el('span', 'c', count(f)));
+          if (fh[k]) b.appendChild(el('span', 'r', 'Continues at page ' + (fh[k] + 1)));
           if (f.w) b.appendChild(el('span', 'w', f.w));
           if (f.k === 'bad' || !f.c) b.disabled = true;
           else { b.setAttribute('data-ok', '1'); b.addEventListener('click', function () { if (onScreen(open)) ask('Go to “' + f.n + '”', function () { command('file', { f: k }); }); else command('file', { f: k }); }); }

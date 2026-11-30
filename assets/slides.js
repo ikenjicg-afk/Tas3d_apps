@@ -75,7 +75,31 @@
     // once (a second tab, a monitor backstage) follow the one with the higher number, so they always show the same slide.
     const VERK = 'tas3d-slidever-' + C.room;
     let ver = {}; try { ver = JSON.parse(localStorage.getItem(VERK) || '{}') || {}; } catch (e) {}
-    const savePos = () => { try { localStorage.setItem(POSK, JSON.stringify(pos)); localStorage.setItem(VERK, JSON.stringify(ver)); } catch (e) {} };
+    // fpos[folder][file name]: the last slide shown inside each file of a folder (30.11, the organizer: "a speaker is on page
+    // 21, shows a video, goes back into the presentation — and it starts again from page 1"). Going to a file from the list
+    // of files continues there; the arrows, the clicker and "go to slide N" are as before. The remotes get these places
+    // with the position (pv.fp) and send "go to slide N" themselves, so two screens always go to the same slide.
+    // A new talk starts clean: when the host presses Start for a speaker, that speaker's places are forgotten (the slide
+    // on the screen stays) — what was looked through at a rehearsal does not come back in the talk.
+    const FPOSK = 'tas3d-filepos-' + C.room, LIVEK = 'tas3d-lastlive-' + C.room;
+    let fpos = {}; try { fpos = JSON.parse(localStorage.getItem(FPOSK) || '{}') || {}; } catch (e) {}
+    if (!fpos || typeof fpos !== 'object' || Array.isArray(fpos)) fpos = {};
+    let lastLive = null; try { const v = localStorage.getItem(LIVEK); if (v !== null) lastLive = String(v); } catch (e) {}
+    const savePos = () => { try { localStorage.setItem(POSK, JSON.stringify(pos)); localStorage.setItem(VERK, JSON.stringify(ver)); localStorage.setItem(FPOSK, JSON.stringify(fpos)); } catch (e) {} };
+    function fileAt(d, i) {                            // the file of folder d that slide i is in
+      for (let k = 0; k < d.files.length; k++) { const f = d.files[k]; if (f.c && i >= f.from && i < f.from + f.c) return f; }
+      return null;
+    }
+    function remember(d, i) {                          // slide i of folder d: which file, and where in it
+      const f = fileAt(d, i); if (!f) return;
+      const m = fpos[d.id] && typeof fpos[d.id] === 'object' ? fpos[d.id] : (fpos[d.id] = {});
+      m[f.name] = i - f.from;
+    }
+    function placeIn(d, f) {                           // where file f of folder d was left: 0 = its first slide (or never shown)
+      const o = fpos[d.id] && fpos[d.id][f.name];
+      return f.c && Number.isInteger(o) ? Math.max(0, Math.min(f.c - 1, o)) : 0;
+    }
+    function resumeAt(d, k) { const f = d.files[k]; return f.from + placeIn(d, f); }
     const changed = () => { try { opt.onChange && opt.onChange(); } catch (e) {} };
 
     // ---------- the brokers
@@ -169,7 +193,7 @@
         case 'next': setPos(dk, i + 1); break;
         case 'prev': setPos(dk, i - 1); break;
         case 'go': if (Number.isInteger(d.i)) setPos(dk, d.i); break;
-        case 'file': if (Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].c) setPos(dk, dk.files[d.f].from); break;
+        case 'file': if (Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].c) setPos(dk, resumeAt(dk, d.f)); break;
         case 'show':
           if (Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].c) setPos(dk, dk.files[d.f].from);
           if (!on) hub.setCfg({ scene: 'slides', deck: dk.id });
@@ -185,7 +209,7 @@
       if (!d.total) return;
       i = Math.max(0, Math.min(d.total - 1, i | 0));
       if ((pos[d.id] || 0) === i) return;
-      pos[d.id] = i; ver[d.id] = (ver[d.id] || 0) + 1; savePos();
+      pos[d.id] = i; ver[d.id] = (ver[d.id] || 0) + 1; remember(d, i); savePos();
       if (isOn(d)) paint();
     }
     // ---------- another screen open at the same time: the position that was set last wins on both
@@ -201,7 +225,12 @@
       if (p.total !== d.total || !d.total) return;       // that screen has other files in this folder: nothing to compare
       const mine = ver[d.id] || 0, i = Math.min(pos[d.id] || 0, d.total - 1), to = Math.max(0, Math.min(d.total - 1, p.i));
       if (p.pn > mine || (p.pn === mine && to !== i && String(p.sn) > sn)) {
-        ver[d.id] = p.pn; pos[d.id] = to; savePos();
+        // that screen's places in the files too (its list is the same: the same number of slides and of files)
+        if (Array.isArray(p.fp) && p.fp.length === d.files.length) {
+          const m = fpos[d.id] && typeof fpos[d.id] === 'object' ? fpos[d.id] : (fpos[d.id] = {});
+          d.files.forEach((f, k) => { const o = p.fp[k]; if (f.c && Number.isInteger(o) && o >= 0 && o < f.c) m[f.name] = o; });
+        }
+        ver[d.id] = p.pn; pos[d.id] = to; remember(d, to); savePos();
         if (to !== i) { if (isOn(d)) paint(); pics(d, 300); }
       } else if (p.pn < mine || (p.pn === mine && to !== i)) pubPv(d);   // mine is newer: it goes out again and that screen follows
     }
@@ -511,7 +540,15 @@
           sigAll = sig;
           pubDk();
           for (const d of list) {
+            // files were added to the folder or taken out while it is open: the screen stays on the same page of the same
+            // file (its number in the folder changes), not on the same number (which would now be another slide)
+            const o0 = old[d.id];
+            if (o0 && o0.total && d.total && Number.isInteger(pos[d.id])) {
+              const i0 = Math.min(pos[d.id], o0.total - 1), f0 = fileAt(o0, i0), f1 = f0 ? d.files.find((f) => f.c && f.name === f0.name) : null;
+              if (f1) pos[d.id] = f1.from + Math.min(f1.c - 1, i0 - f0.from);
+            }
             if (pos[d.id] >= d.total) pos[d.id] = Math.max(0, d.total - 1);
+            if (d.total) remember(d, Math.min(pos[d.id] || 0, d.total - 1));   // the file the folder is on: its place is that slide
             if (held[d.id]) { const h = held[d.id]; delete held[d.id]; follow(d, h); }
             const o = old[d.id];
             if (!o || JSON.stringify(o.files.map((f) => f.sig)) !== JSON.stringify(d.files.map((f) => f.sig))) pubPv(d);
@@ -838,7 +875,8 @@
       pvT[id] = setTimeout(() => {
         const d = byId[id]; if (!d) return;          // the folder list may have been read again meanwhile
         const i = at(d);
-        keep(B + '/pv/' + id, { sn, st: T0, seq: ++seq, t: Date.now(), pn: ver[id] || 0, i, total: d.total, it: info(d, i), nx: info(d, i + 1), v: videoState(d, i), ack: ack[id] || '' });
+        keep(B + '/pv/' + id, { sn, st: T0, seq: ++seq, t: Date.now(), pn: ver[id] || 0, i, total: d.total, it: info(d, i), nx: info(d, i + 1), v: videoState(d, i), ack: ack[id] || '',
+          fp: d.files.map((f) => placeIn(d, f)) });   // where each file was left: a file from the list continues there
         pics(d, 300);
       }, 40);
     }
@@ -1118,6 +1156,18 @@
       setCfg(c) {
         const before = cfg.scene === 'slides' ? cfg.deck : '';
         cfg = { scene: c.scene, deck: c.deck || '', live: c.live || '' };
+        // the host pressed Start for a speaker (a change that came from the servers: at > 0, not the defaults this page
+        // starts with): that speaker's places in the other files are forgotten; the slide the folder is on stays, and its
+        // place with it. The last speaker started is kept on this computer, so a reload in the middle of a talk is not a Start.
+        if (+c.at > 0 && cfg.live !== lastLive) {
+          const nw = cfg.live, dn = nw ? byId[nw] : null;
+          lastLive = nw; try { localStorage.setItem(LIVEK, nw); } catch (e) {}
+          if (nw && fpos[nw]) {
+            delete fpos[nw];
+            if (dn && dn.total) remember(dn, Math.min(pos[nw] || 0, dn.total - 1));
+            savePos(); if (dn) pubPv(dn);
+          }
+        }
         const now = cfg.scene === 'slides' ? cfg.deck : '';
         view.hidden = !now || !byId[now] || !byId[now].total;
         if (now !== before) {
