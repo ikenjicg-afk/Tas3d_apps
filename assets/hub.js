@@ -418,15 +418,39 @@
       a.sort(function (x, y) { return y[1] - x[1]; });
       return a.slice(0, 3);
     }
+    // ---- the clock: a render never gets ahead of its plan (C.game.time split between the renders), however many people
+    // tap and however fast — so a hall that speeds up after a slow start does not finish in seconds. The taps still drive
+    // it: rendered = the smaller of the taps' share (total / target) and the clock's; a hall that stops, stops the picture.
+    // gameNext: how much of the target this render goes to (the error, the blue screen, or the whole); gamePlan: its seconds.
+    var GAME_LEAD = 0.04;
+    function gameNext() { var g = S.game; return !g.pk ? 1 : g.ph === 2 ? api.prankAt(2) : api.prankAt(1); }
+    function gamePlan() { var g = S.game, T = +C.game.time || 0, F = g.pk ? api.prankAt(1) + api.prankAt(2) : 1; return T ? T * gameNext() / F : 0; }
+    function gameClock() {
+      var D = gamePlan(); if (!D) return 1;              // time: 0 — no plan, the taps alone
+      if (!G.t0) return 0;
+      return Math.max(0, Math.min(1, (Date.now() - G.t0) / 1000 / D)) * gameNext();
+    }
     function gameScore() {
       var roles = {}, players = {}, total = 0, np = 0;
       for (var d in G.ph) { var p = G.ph[d]; roles[p.r] = (roles[p.r] || 0) + p.n; players[p.r] = (players[p.r] || 0) + 1; total += p.n; np++; }
-      S.gs = { id: G.id, total: total, target: S.game.target, roles: roles, players: players, np: np, ms: G.ms, st: S.game.st, top: gameTop(), t: Date.now() };
-      var g = S.game;
+      var g = S.game, tgt = g.target, done = 0;
       if (g.st === 'run' && g.target) {
-        if (g.pk && g.ph !== 2 && total >= g.target * api.prankAt(1)) api.setGame({ st: 'hang', t1: Date.now() });        // prank 1: "Insufficient Memory" at NOISE 50%
-        else if (g.pk && g.ph === 2 && total >= g.target * api.prankAt(2)) api.setGame({ st: 'bsod', t1: Date.now() });  // prank 2: the blue screen at NOISE 1%
-        else if (total >= g.target) api.setGame({ st: 'done' });   // rendered!
+        // G.tgt: this screen's own amount for this render (from the game's, then raised and lowered here; kept with G).
+        // The taps may run ahead of the clock by at most GAME_LEAD of the picture: a hall that taps faster than needed
+        // raises the amount instead of banking taps, so when it stops, the picture stops (a few seconds at most).
+        var clock = gameClock(), raw = G.tgt || g.target;
+        if (clock > 0 && total / raw > clock + GAME_LEAD) raw = Math.ceil(total / (clock + GAME_LEAD));
+        G.tgt = raw;
+        done = Math.min(total / raw, clock);
+        // what the screen, the phones and the host show: total / tgt = done (tgt is at least the real amount)
+        tgt = done > 0 ? Math.max(raw, Math.ceil(total / done)) : Math.max(raw, total * 1000);
+      }
+      S.gs = { id: G.id, total: total, target: tgt, roles: roles, players: players, np: np, ms: G.ms, st: S.game.st, top: gameTop(), t: Date.now() };
+      if (g.st === 'run' && g.target) {
+        var eps = 1e-9;
+        if (g.pk && g.ph !== 2 && done >= api.prankAt(1) - eps) api.setGame({ st: 'hang', t1: Date.now() });        // prank 1: "Insufficient Memory" at NOISE 50%
+        else if (g.pk && g.ph === 2 && done >= api.prankAt(2) - eps) api.setGame({ st: 'bsod', t1: Date.now() });  // prank 2: the blue screen at NOISE 1%
+        else if (!g.pk && done >= 1 - eps) api.setGame({ st: 'done' });   // rendered!
       }
       schedGS();
       changed();
@@ -438,7 +462,7 @@
       clearTimeout(gsT); gsT = null; gsAt = Date.now();
       if (!opt.screen || !G.id || !S.gs) return;
       try { localStorage.setItem(GK, JSON.stringify(G)); } catch (e) {}
-      var o = { id: G.id, total: S.gs.total, target: S.game.target, roles: S.gs.roles, players: S.gs.players, np: S.gs.np, ms: G.ms, st: S.game.st, top: S.gs.top };
+      var o = { id: G.id, total: S.gs.total, target: S.gs.target, roles: S.gs.roles, players: S.gs.players, np: S.gs.np, ms: G.ms, st: S.game.st, top: S.gs.top };
       // the end: every phone's total, highest first — a phone finds its own place in the hall (≈ 3 KB for 600 phones, sent once)
       if (S.game.st === 'done') o.pl = Object.keys(G.ph).map(function (d) { return G.ph[d].n; }).sort(function (a, b) { return b - a; }).slice(0, 3000);
       var txt = JSON.stringify(o); if (txt === gsLast) return; gsLast = txt;
@@ -461,7 +485,7 @@
     // seconds — and sets the target so that this render lasts its share of the time at that pace. Each render (each game
     // id) is measured once; G.cal says it is done (kept over a reload of the page). Two screens would both do it: about
     // the same number, the later one stays.
-    var calLog = [];
+    var calLog = [], rescueAt = 0, CAL_EASE = 0.8;
     function gamePer() { var p = C.game.per; return typeof p === 'number' ? p : (p && p.normal) || 330; }
     function gameCal() {
       var g = S.game, T = +C.game.time || 0, now = Date.now();
@@ -475,13 +499,32 @@
       if (now - G.t0 < (+C.game.cal || 10) * 1000) return;
       var dt = (now - calLog[0][0]) / 1000, dn = total - calLog[0][1];
       if (calLog[0][0] < G.t0 + 3000 || dt < 2.5 || dn < 6) return;   // too early, or nobody is tapping yet: wait for the hall
-      var rate = dn / dt, F = g.pk ? api.prankAt(1) + api.prankAt(2) : 1, next = !g.pk ? 1 : g.ph === 2 ? api.prankAt(2) : api.prankAt(1);
-      var target = Math.max(+C.game.min || 0, Math.round(rate * T / F));
+      var rate = dn / dt, F = g.pk ? api.prankAt(1) + api.prankAt(2) : 1, next = gameNext();
+      // CAL_EASE: the hall needs only 80% of its early pace to keep up with the clock (it speeds up anyway; the clock holds it)
+      var target = Math.max(+C.game.min || 0, Math.round(rate * T / F * CAL_EASE));
       target = Math.max(target, Math.ceil((total + rate * 5) / next));   // what comes next (the error, the blue screen, the end) is never closer than 5 s
-      G.cal = 1; G.rate = Math.round(rate * 10) / 10; try { localStorage.setItem(GK, JSON.stringify(G)); } catch (e) {}
+      G.cal = 1; G.rate = Math.round(rate * 10) / 10; G.tgt = target; try { localStorage.setItem(GK, JSON.stringify(G)); } catch (e) {}
       if (Math.abs(target - g.target) > g.target * 0.03) api.setGame({ target: target });
     }
-    if (opt.screen) setInterval(gameCal, 500);
+    // a tired hall: when the taps fall behind the clock, the amount comes down so that, at the hall's pace now, this render
+    // still ends about when it should (and never sooner than 8 s from now). Only while taps are coming in: a hall that has
+    // stopped keeps the picture stopped. At most every 4 s.
+    var paceLog = [], grewAt = 0, grewTotal = 0;
+    function gameRescue() {
+      var g = S.game, now = Date.now(), D = gamePlan(), raw = G.tgt || g.target;
+      if (g.st !== 'run' || !G.id || g.id !== G.id || !G.t0 || !G.cal || !D || !raw) { paceLog = []; grewTotal = 0; return; }
+      var total = S.gs ? S.gs.total : 0;
+      if (total > grewTotal) { grewTotal = total; grewAt = now; }
+      paceLog.push([now, total]); while (paceLog.length > 1 && now - paceLog[0][0] > 6000) paceLog.shift();
+      if (now - rescueAt < 4000 || now - paceLog[0][0] < 4000 || now - grewAt > 2500) return;   // taps came in just now
+      var rate = (total - paceLog[0][1]) / ((now - paceLog[0][0]) / 1000), next = gameNext();
+      if (rate < 0.5 || total / raw >= gameClock() - 0.02) return;   // nobody taps, or not behind
+      var el = (now - G.t0) / 1000, left = Math.max(8, D - el);
+      var want = Math.ceil((total + rate * left) / next);
+      if (want < raw * 0.95) { rescueAt = now; G.tgt = Math.max(+C.game.min || 0, want); }
+    }
+    // the clock moves on between taps too: the score is looked at again twice a second
+    if (opt.screen) setInterval(function () { gameCal(); gameRescue(); if (S.game.st === 'run' && G.id && S.game.id === G.id) gameScore(); }, 500);
 
     // ---- the quiz "Render or photo?" (host: Game tab). The pictures are in the folder "Quiz" on the screen computer and are shown
     // only on the big screen; each phone sends one answer per picture; the screen counts the points (and the time of the right
@@ -688,7 +731,7 @@
       // the prank: the host "restarts the computer". A new game id, so every count starts from zero on the screen and on
       // every phone; the screen plays the restart and then starts the render again by itself (the 2nd render: the blue screen)
       fakeReset: function () {
-        api.setGame({ id: 'g' + rid(), st: 'boot', ph: 2, t1: Date.now() });
+        api.setGame({ id: 'g' + rid(), st: 'boot', ph: 2, t1: Date.now(), target: Math.max(C.game.min, Math.round(Math.max(1, S.total) * (S.game.per || gamePer()))) });
         if (S.cfg.scene !== 'game') api.setCfg({ scene: 'game' });
       },
       // ---- the quiz (host): Show the quiz → Start (picture 1) → Reveal (or the screen does when the time is up) → Next … → Winners → Close
