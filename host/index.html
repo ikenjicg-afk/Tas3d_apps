@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '48e9861d71';</script>
+<script>window.TAS3D_BUILD = '83ab777d96';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -587,7 +587,7 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=f5a17d86"></script>
+<script src="../assets/config.js?v=4f7c63df"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
 <script src="../assets/hub.js?v=38bff7c6"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
@@ -1255,12 +1255,14 @@ h2.sec{margin-top:30px;font-size:22px}
     function who(it) { return (it.by || []).map(function (k) { return (DPP[k] || {}).name || k; }).join(', '); }
     function short(it) { return who(it) || it.title || ''; }
     function mins(ms) { var m = Math.round(Math.abs(ms) / 60000); return Math.max(1, m) + ' min'; }
-    var dChip = { announce: 'Announce', start: 'Start', stop: 'Stop', poll: 'Poll', qa: 'Q&A', scene: 'Screen', music: 'Music', host: 'Host folder', game: 'Render', quiz: 'Quiz', random: 'Random', photos: 'Photos', note: 'Note' };
+    var dChip = { announce: 'Announce', intro: 'Intro', video: 'Video', start: 'Start', stop: 'Stop', poll: 'Poll', qa: 'Q&A', scene: 'Screen', music: 'Music', host: 'Host folder', game: 'Render', quiz: 'Quiz', random: 'Random', photos: 'Photos', note: 'Note' };
     function dayLabel(s) {
       var x = s.x;
       if (x.t) return String(x.t);
       switch (x.k) {
         case 'announce': return 'Announce: ' + short(s.it);
+        case 'intro': return 'Intro video: ' + short(s.it);
+        case 'video': return 'Video: ' + String(x.file || '');
         case 'start': return 'Start: ' + short(s.it);
         case 'stop': return 'Stop: ' + short(s.it);
         case 'poll': return 'Poll: ' + (x.q || '');
@@ -1279,7 +1281,9 @@ h2.sec{margin-top:30px;font-size:22px}
       var x = s.x;
       switch (x.k) {
         case 'announce': return 'Every guest’s phone shows it · two taps';
-        case 'start': var d = dayDeck(s); return d ? 'The screen goes to “' + d.name + '” · the talk timer starts' : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'No folder for ' + short(s.it) + ' on the screen computer yet';
+        case 'intro': var v = dayIntro(s); return v ? 'Plays “' + v.n + '” on the screen' : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'Not on the screen computer yet: “' + introName(s) + '”';
+        case 'video': var vf = dayFile(s); return vf ? 'Plays “' + vf.n + '” on the screen · ' + (vf.lp ? 'goes round until the screen changes' : 'once, then the screen goes black') : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'Not on the screen computer yet: “' + (x.file || '') + '”';
+        case 'start': var d = dayDeck(s); return (introPlaying() ? 'The intro is still playing: wait for its end · ' : '') + (d ? 'The screen goes to “' + d.name + '” · the talk timer starts' : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'No folder for ' + short(s.it) + ' on the screen computer yet');
         case 'stop': return 'The talk is over · the screen goes blank, the timer stops';
         case 'poll': return 'Everyone votes · the results go on the screen';
         case 'scene': return 'The screen changes';
@@ -1305,6 +1309,60 @@ h2.sec{margin-top:30px;font-size:22px}
         for (var j = 0; j < ds.length; j++) if (String(ds[j].name || '').toLowerCase().replace(/^[\d\s._-]+/, '').indexOf(q) >= 0) return ds[j];
       }
       return null;
+    }
+    // the speaker's intro video: a file named "<the speaker's name>_intro" (any case; spaces, _ or - between the words; a number
+    // in front and the extension do not matter) — first in the speaker's own folder, then in Screen, Host, any folder.
+    // file: in config.js — another name to look for instead.
+    function nrm(t) { return String(t || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/^\d+[\s._\-–—]*/, '').replace(/[\s_\-–—.]+/g, ' ').trim(); }
+    function introName(s) { return s.x.file ? String(s.x.file) : (((DPP[(s.it.by || [])[0]] || {}).name) || short(s.it)) + '_intro'; }
+    function isIntro(n) { return /(^| )intro( |$)/.test(nrm(n)); }
+    // a file by its name (number in front, extension, case, the word loop do not matter): Screen first, then Host, any folder
+    function bare(t) { return nrm(t).replace(/(^| )loop( |$)/g, ' ').replace(/ +/g, ' ').trim(); }
+    function findFile(name, first) {
+      var L = dc && dc.state.list; if (!L || !L.decks || !name) return null;
+      var want = bare(name), order = first ? [first] : [];
+      L.decks.forEach(function (d) { if (d.sp && order.indexOf(d) < 0) order.push(d); });
+      L.decks.forEach(function (d) { if (d.ho && order.indexOf(d) < 0) order.push(d); });
+      L.decks.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
+      for (var pass = 0; pass < 2; pass++) for (var i = 0; i < order.length; i++) {
+        var fs = order[i].files || [];
+        for (var j = 0; j < fs.length; j++) if (fs[j].c && (pass || fs[j].k === 'vid') && bare(fs[j].n) === want) return { d: order[i], f: j, n: fs[j].n, lp: !!fs[j].lp };
+      }
+      return null;
+    }
+    function dayFile(s) { return findFile(s.x.file, null); }
+    // show file f of folder d on the screen; sent again if the screen has not done it yet (it does a command once)
+    function showFile(v) {
+      var n = dc.cmd('show', v.d.id, { f: v.f });
+      [1500, 3500, 6000].forEach(function (ms) { setTimeout(function () { var p = dc.state.pv[v.d.id]; if (!(S.cfg.scene === 'slides' && S.cfg.deck === v.d.id && p && p.it && p.it.f === v.f)) dc.resend(n); }, ms); });
+    }
+    function dayIntro(s) {
+      var L = dc && dc.state.list; if (!L || !L.decks) return null;
+      var want = s.x.file ? [nrm(s.x.file)] : [], sur = [];
+      if (!s.x.file) (s.it.by || []).forEach(function (k) {
+        var n = nrm((DPP[k] || {}).name || k), w = n.split(' ');
+        if (n) want.push(n + ' intro'); if (w.length > 1) sur.push(w[w.length - 1]);
+      });
+      var own = dayDeck(s), order = own ? [own] : [];
+      L.decks.forEach(function (d) { if (d.sp && order.indexOf(d) < 0) order.push(d); });
+      L.decks.forEach(function (d) { if (d.ho && order.indexOf(d) < 0) order.push(d); });
+      L.decks.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
+      // 1: the exact name (a video first), 2: an "intro" file with the surname
+      for (var pass = 0; pass < 3; pass++) for (var i = 0; i < order.length; i++) {
+        var fs = order[i].files || [];
+        for (var j = 0; j < fs.length; j++) {
+          var f = fs[j], n = nrm(f.n); if (!f.c) continue;
+          var hit = pass < 2 ? want.indexOf(n) >= 0 && (pass === 1 || f.k === 'vid') : !s.x.file && f.k === 'vid' && isIntro(f.n) && sur.some(function (x) { return x.length > 2 && (' ' + n + ' ').indexOf(' ' + x + ' ') >= 0; });
+          if (hit) return { d: order[i], f: j, n: f.n };
+        }
+      }
+      return null;
+    }
+    // is a video playing on the screen right now (the intro before Start)?
+    function introPlaying() {
+      if (!dc || S.cfg.scene !== 'slides') return false;
+      var p = dc.state.pv[S.cfg.deck];
+      return !!(p && p.v && p.v.play && !p.v.end && p.it && p.it.k === 'vid');
     }
     function hostDeck() { var L = dc && dc.state.list; if (!L || !L.decks) return null; for (var i = 0; i < L.decks.length; i++) if (L.decks[i].ho) return L.decks[i]; return null; }
     function dayMsg(t) { $('dMsg').textContent = t || ''; $('dMsg').hidden = !t; }
@@ -1333,13 +1391,31 @@ h2.sec{margin-top:30px;font-size:22px}
           if (dArm !== s.id) { dArm = s.id; dArmAt = Date.now(); clearTimeout(dArmT); dArmT = setTimeout(function () { dArm = ''; render(); }, 4000); return render(); }
           if (Date.now() - dArmAt < 400) return;                             // the second tap of a double tap: not a "yes"
           dArm = ''; clearTimeout(dArmT); hub.announce(s.it.id); return dayMark(s);
+        case 'intro':
+          if (!dc) return dayMsg('This panel has no presentations key: use the tab Screen or Slides.');
+          var iv = dayIntro(s);
+          if (!iv) return dayMsg(dc.state.list ? 'No video “' + introName(s) + '” on the screen computer: put it into the folder Screen (or the speaker’s folder). If there is none, tap Skip.' : 'The screen has not sent its list of folders yet: is it on?');
+          return guard('Intro video · ' + iv.n, function () { showFile(iv); dayMark(s); });
+        case 'video':
+          if (!dc) return dayMsg('This panel has no presentations key: use the tab Screen.');
+          var vv = dayFile(s);
+          if (!vv) return dayMsg(dc.state.list ? 'No file “' + (x.file || '') + '” on the screen computer (folder Screen): use the tab Screen, or tap Skip.' : 'The screen has not sent its list of folders yet: is it on?');
+          var pv0 = dc.state.pv[vv.d.id];
+          if (S.cfg.scene === 'slides' && S.cfg.deck === vv.d.id && pv0 && pv0.it && pv0.it.f === vv.f && pv0.v && pv0.v.play) return dayMark(s);   // on already
+          return guard('Show “' + vv.n + '”', function () { showFile(vv); dayMark(s); });
         case 'start':
           if (!dc) return dayMsg('This panel has no presentations key: use the tab Slides.');
           d = dayDeck(s);
           if (!d && !dc.state.list) return dayMsg('The screen has not sent its list of folders yet: is it on? Or press Start in Slides by hand, then Skip here.');
           if (!d) return dayMsg('No folder for ' + short(s.it) + ' on the screen computer. Open Slides and press Start there, then tap Skip here.');
           if (S.cfg.live === d.id) return dayMark(s);
-          return guard('Start (slides) · ' + d.name, function () { hub.setCfg({ live: d.id, scene: 'blank' }); dc.timer('start', d.id); dayMark(s); });
+          return guard('Start (slides) · ' + d.name, function () {
+            // the intro was the speaker's own file: his folder moves on to his first other file, so "Show on the screen"
+            // does not bring the intro back
+            var p = dc.state.pv[d.id], fi = p && p.it ? p.it.f : -1;
+            if (fi >= 0 && d.files[fi] && isIntro(d.files[fi].n)) for (var j = 0; j < d.files.length; j++) if (d.files[j].c && !isIntro(d.files[j].n)) { dc.cmd('file', d.id, { f: j }); break; }
+            hub.setCfg({ live: d.id, scene: 'blank' }); dc.timer('start', d.id); dayMark(s);
+          });
         case 'stop':
           d = dayDeck(s);
           if (!S.cfg.live) return dayMark(s);                                // already stopped by hand

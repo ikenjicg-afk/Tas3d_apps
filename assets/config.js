@@ -136,6 +136,10 @@ window.TAS3D_CHECKIN = {
   // for the guests or the screen. Anything can be done by hand in the other tabs as before.
   // A step: { k: what, at: when, … }. k:
   //   announce — the item on the guests' phones (as Slides → Announce; two taps)
+  //   intro    — the speaker's intro video on the screen: the file "<his name>_intro" (as in program.people, e.g.
+  //              "Artem Kupriianenko_intro.mp4"), looked for in his folder, then Screen, Host, any folder; file: another name
+  //   video    — a video (or picture) on the screen by its file name (file), as the tab Screen does: looked for in the folder
+  //              Screen, then Host, any folder; the number in front, the extension, the case and the word loop do not matter
   //   start    — the speaker's folder gets the screen (Slides → Start) and his timer starts; deck: a part of the folder name
   //              if it does not contain the speaker's name
   //   stop     — Stop: the talk is over (the timer stops)
@@ -151,13 +155,19 @@ window.TAS3D_CHECKIN = {
   day: {
     talk: [
       { k: 'announce' },
+      { k: 'intro' },
       { k: 'start' },
       { k: 'qa', at: 'end-5' },
       { k: 'stop', at: 'end' },
       { k: 'poll', q: 'How was this talk?', at: 'end' }
     ],
     items: {
-      doors: [{ k: 'scene', s: 'checkin' }, { k: 'music', on: true }],
+      // 30.11.2026 (the organizer): at 14:00 the loop, at 14:50 the 10-minute countdown (it ends at 15:00); the files are in Screen
+      doors: [
+        { k: 'video', file: '1. loop 1 min', t: 'The loop on the screen' },
+        { k: 'music', on: true },
+        { k: 'video', file: '2. 10 min', at: '14:50', t: 'The 10-minute countdown' }
+      ],
       opening: [
         { k: 'announce' },
         { k: 'music', on: false },
@@ -168,13 +178,14 @@ window.TAS3D_CHECKIN = {
       ],
       coffee: [
         { k: 'announce' },
+        { k: 'video', file: '3. Coffee', t: 'The coffee break video' },
         { k: 'music', on: true },
-        { k: 'scene', s: 'checkin' },
         { k: 'note', at: 'end-3', t: '3 minutes left: call the guests back' },
         { k: 'music', on: false, at: 'end' }
       ],
       promptx: [
         { k: 'announce' },
+        { k: 'intro' },
         { k: 'start' },
         { k: 'random', at: 'end-10', t: 'The prize draw: Random' },
         { k: 'stop', at: 'end' }
