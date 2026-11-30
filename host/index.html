@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '83ab777d96';</script>
+<script>window.TAS3D_BUILD = '9524554798';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -72,38 +72,6 @@ button,input,textarea{font:inherit;color:inherit}
 .scrst #scrSt.off{color:var(--mute)}
 .qon{margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--orange);background:#1a120f;font-size:15px}
 .qon span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* the tab Day: the plan of the day, step by step */
-.dnow{margin-top:18px;padding:14px;background:var(--card);border:1px solid #262625}
-.dnow .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.dnow .clk{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
-.dnow h2{margin-top:6px;font-size:22px;line-height:1.2}
-.dnow .dsub{color:var(--mute);font-size:14px;margin-top:3px;line-height:1.35}
-.dbar{height:6px;background:#262624;margin:12px 0 8px}
-.dbar b{display:block;height:100%;width:0;background:var(--orange);transition:width .6s}
-.dln{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
-.dln .late{color:#f0b43c}
-.dln .ok{color:#5fbf7f}
-.dgo{display:block;width:100%;margin-top:10px;padding:16px;border:0;border-radius:0;background:var(--orange);color:#fff;text-align:left;cursor:pointer;font:inherit;touch-action:manipulation}
-.dgo b{display:block;font-size:19px;line-height:1.25}
-.dgo span{display:block;margin-top:5px;font-size:13px;line-height:1.35;opacity:.92}
-.dgo.arm{background:#b3361a}
-.dgo:disabled{background:#242423;color:var(--mute);cursor:default}
-.dnx{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:14px;color:var(--mute)}
-.dnx .btn{min-height:38px;font-size:12px}
-.dal{margin-top:14px;padding:12px 14px;border:1px solid var(--orange);background:#1a120f;font-size:15px;line-height:1.35}
-.dit{border-bottom:1px solid var(--rule)}
-.dit > button{display:grid;grid-template-columns:50px minmax(0,1fr);gap:8px;width:100%;padding:12px 0;background:none;border:0;color:var(--fg);text-align:left;font:inherit;font-size:15px;cursor:pointer}
-.dit .t{font-variant-numeric:tabular-nums;color:var(--mute)}
-.dit.now .t{color:var(--orange)}
-.dit.now > button > span:last-child > b{color:var(--orange)}
-.dit.done > button{color:#77776f}
-.dch{display:inline-block;margin:6px 6px 0 0;padding:2px 7px;background:#222221;color:#b9b9b4;font-size:12px}
-.dch.ok{color:#6d6d68;text-decoration:line-through}
-.dst{padding:0 0 12px 58px}
-.dst > div{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #222221;font-size:14px}
-.dst > div > span{flex:1;min-width:0}
-.dst > div > span small{display:block;color:var(--mute);font-size:12px}
-.dst .btn{min-height:36px;padding:0 10px;font-size:12px}
 @media (max-width:420px){.seg button{font-size:12px;letter-spacing:.01em;padding:0 4px}}
 .tabs button{white-space:nowrap;padding-left:10px;padding-right:10px}
 /* the opening game */
@@ -330,11 +298,9 @@ h2.sec{margin-top:30px;font-size:22px}
     </div>
     <p class="qon lvb" id="lvb" hidden><span id="lvbT"></span><button type="button" class="btn o" id="lvbStop">Stop</button></p>
     <p class="qon" id="qon" hidden><span id="qonT"></span><button type="button" class="btn" id="qonHide">Hide</button></p>
-    <p class="qon" id="dayAl" hidden><span id="dayAlT"></span><button type="button" class="btn o" id="dayAlGo">Day</button></p>
   </div>
   <div class="tabs" role="tablist">
     <div class="trow">
-    <button type="button" role="tab" data-tab="day" aria-selected="false">Day<em id="tDay" class="dot" hidden></em></button>
     <button type="button" role="tab" data-tab="checkin" aria-selected="true">Check-in<em id="tN">0</em></button>
     <button type="button" role="tab" data-tab="slides" aria-selected="false">Slides</button>
     <button type="button" role="tab" data-tab="game" aria-selected="false">Game<em id="tGm" class="dot" hidden></em></button>
@@ -355,25 +321,6 @@ h2.sec{margin-top:30px;font-size:22px}
     <button type="button" role="tab" data-sub="trk" aria-selected="true">Sound<em id="tS1" hidden></em></button>
     <button type="button" role="tab" data-sub="mus" aria-selected="false">Music<em id="tS2" hidden></em></button>
   </div>
-
-  <section class="pane" id="p-day" hidden>
-    <div class="dnow">
-      <div class="top"><p class="kick" id="dK">Now</p><span class="clk" id="dClk">--:--</span></div>
-      <h2 id="dT"></h2>
-      <p class="dsub" id="dS"></p>
-      <div class="dbar"><b id="dB"></b></div>
-      <div class="dln"><span id="dL"></span><span id="dLate"></span></div>
-    </div>
-    <p class="dal" id="dAl" hidden></p>
-    <h2 class="sec">Next step</h2>
-    <button type="button" class="dgo" id="dGo"><b id="dGoT"></b><span id="dGoS"></span></button>
-    <div class="dnx"><span id="dThen"></span><button type="button" class="btn" id="dSkip">Skip</button></div>
-    <p class="hint bad" id="dMsg" role="status" style="margin-top:10px" hidden></p>
-    <h2 class="sec" id="dDay">The day</h2>
-    <div id="dList"></div>
-    <p class="hint" style="margin-top:14px">Each step presses the same button as the other tabs, with the same questions. If something does not work, do it there by hand and go on here. Tap an item to see its steps. The plan is kept on this device only.</p>
-    <div class="b" style="margin-top:12px"><button type="button" class="btn" id="dReset">Start the day again</button></div>
-  </section>
 
   <section class="pane" id="p-checkin">
     <p class="kick">Checked in</p>
@@ -587,7 +534,7 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=4f7c63df"></script>
+<script src="../assets/config.js?v=446e0a58"></script>
 <script src="../assets/mqtt.js?v=19acaad1"></script>
 <script src="../assets/hub.js?v=38bff7c6"></script>
 <script src="../assets/deck.js?v=31c5af75"></script>
@@ -606,7 +553,7 @@ h2.sec{margin-top:30px;font-size:22px}
     var tab = 'checkin', subG = 'render', subS = 'trk';
     try { tab = localStorage.getItem('tas3d-host-tab') || 'checkin'; subG = localStorage.getItem('tas3d-host-subg') || 'render'; subS = localStorage.getItem('tas3d-host-subs') || 'trk'; } catch (e) {}
     if (/^(poll|qs|rnd)$/.test(tab)) { subG = tab; tab = 'game'; }      // remembered from before these moved into Game
-    if (!/^(day|checkin|slides|game|snd|scr)$/.test(tab)) tab = 'checkin';
+    if (!/^(checkin|slides|game|snd|scr)$/.test(tab)) tab = 'checkin';
     if (!/^(render|quiz|rnd|poll|qs)$/.test(subG)) subG = 'render';
     if (!/^(trk|mus)$/.test(subS)) subS = 'trk';
     function keepTabs() { try { localStorage.setItem('tas3d-host-tab', tab); localStorage.setItem('tas3d-host-subg', subG); localStorage.setItem('tas3d-host-subs', subS); } catch (e) {} }
@@ -1221,338 +1168,6 @@ h2.sec{margin-top:30px;font-size:22px}
       return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    // ---- the tab Day (30.11.2026): the plan of 3 December step by step — config.js → day, by program.items. The big button
-    // does the next step with the same functions as the other tabs (the same questions); a step can be skipped, done out of
-    // order or marked by hand. Kept on this device only (localStorage, per round: a Reset starts the day again); nothing is
-    // sent for it. Reminders (a dot on the tab, a line over every tab, a buzz) come only once the Day tab has been used.
-    var DP = C.program || {}, DPP = DP.people || {}, DC = C.day || {}, DAYK = 'tas3d-day-' + C.room;
-    var dItems = [], dSteps = [];
-    (DP.items || []).forEach(function (it) {
-      if (!it || !it.id) return;
-      var own = DC.items && Array.isArray(DC.items[it.id]) ? DC.items[it.id] : it.kind === 'talk' && (it.by || []).length ? (DC.talk || []) : [];
-      var st = own.filter(function (x) { return x && x.k; }).map(function (x, i) { return { id: it.id + ':' + i + ':' + x.k, it: it, x: x }; });
-      dItems.push({ it: it, steps: st });
-      st.forEach(function (x) { dSteps.push(x); });
-    });
-    function dFresh() { return { g: S.db.round, done: {}, skip: {}, st: {}, rem: {} }; }
-    var dy = dFresh();
-    try { var dyo = JSON.parse(localStorage.getItem(DAYK) || 'null'); if (dyo && dyo.g === S.db.round) dy = { g: dyo.g, done: dyo.done || {}, skip: dyo.skip || {}, st: dyo.st || {}, rem: dyo.rem || {} }; } catch (e) {}
-    function daySave() { dy.g = S.db.round; try { localStorage.setItem(DAYK, JSON.stringify(dy)); } catch (e) {} }
-    function dayUsed() { return Object.keys(dy.done).length + Object.keys(dy.skip).length > 0; }
-    // times: 'HH:MM' of today; an item's real start is its first step done
-    function hm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return null; var d = new Date(); d.setHours(+m[1], +m[2], 0, 0); return d.getTime(); }
-    function hhmm(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
-    function itDur(it) { var a = hm(it.from), b = hm(it.to); return a != null && b != null && b > a ? b - a : 0; }
-    function itStart(it) { return dy.st[it.id] || hm(it.from) || Date.now(); }
-    function stepAt(s) {
-      var m = /^(start|end)([+-]\d+)?$/.exec(String(s.x.at || 'start'));
-      if (!m) { var a = hm(s.x.at); return a != null ? a : itStart(s.it); }
-      return itStart(s.it) + (m[1] === 'end' ? itDur(s.it) : 0) + (m[2] ? +m[2] * 60000 : 0);
-    }
-    function timed(s) { return String(s.x.at || 'start') !== 'start'; }
-    function sDone(s) { return !!(dy.done[s.id] || dy.skip[s.id]); }
-    function dayNext(after) { var i = after ? dSteps.indexOf(after) + 1 : 0; for (; i < dSteps.length; i++) if (!sDone(dSteps[i])) return dSteps[i]; return null; }
-    function who(it) { return (it.by || []).map(function (k) { return (DPP[k] || {}).name || k; }).join(', '); }
-    function short(it) { return who(it) || it.title || ''; }
-    function mins(ms) { var m = Math.round(Math.abs(ms) / 60000); return Math.max(1, m) + ' min'; }
-    var dChip = { announce: 'Announce', intro: 'Intro', video: 'Video', start: 'Start', stop: 'Stop', poll: 'Poll', qa: 'Q&A', scene: 'Screen', music: 'Music', host: 'Host folder', game: 'Render', quiz: 'Quiz', random: 'Random', photos: 'Photos', note: 'Note' };
-    function dayLabel(s) {
-      var x = s.x;
-      if (x.t) return String(x.t);
-      switch (x.k) {
-        case 'announce': return 'Announce: ' + short(s.it);
-        case 'intro': return 'Intro video: ' + short(s.it);
-        case 'video': return 'Video: ' + String(x.file || '');
-        case 'start': return 'Start: ' + short(s.it);
-        case 'stop': return 'Stop: ' + short(s.it);
-        case 'poll': return 'Poll: ' + (x.q || '');
-        case 'scene': return { checkin: 'Screen: check-in and QR', blank: 'Screen: blank', logo: 'Screen: the logo', polls: 'All poll results on the screen' }[x.s] || 'Screen';
-        case 'music': return x.on === false ? 'Music: pause' : 'Music: play';
-        case 'host': return 'Your folder Host';
-        case 'game': return 'Game: Render';
-        case 'quiz': return 'Quiz: Render or photo?';
-        case 'random': return 'Random';
-        case 'qa': return 'Questions (Q&A)';
-        case 'photos': return 'Photos';
-        default: return 'Reminder';
-      }
-    }
-    function daySub(s) {
-      var x = s.x;
-      switch (x.k) {
-        case 'announce': return 'Every guest’s phone shows it · two taps';
-        case 'intro': var v = dayIntro(s); return v ? 'Plays “' + v.n + '” on the screen' : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'Not on the screen computer yet: “' + introName(s) + '”';
-        case 'video': var vf = dayFile(s); return vf ? 'Plays “' + vf.n + '” on the screen · ' + (vf.lp ? 'goes round until the screen changes' : 'once, then the screen goes black') : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'Not on the screen computer yet: “' + (x.file || '') + '”';
-        case 'start': var d = dayDeck(s); return (introPlaying() ? 'The intro is still playing: wait for its end · ' : '') + (d ? 'The screen goes to “' + d.name + '” · the talk timer starts' : !dc || !dc.state.list ? 'The list of folders has not come from the screen yet' : 'No folder for ' + short(s.it) + ' on the screen computer yet');
-        case 'stop': return 'The talk is over · the screen goes blank, the timer stops';
-        case 'poll': return 'Everyone votes · the results go on the screen';
-        case 'scene': return 'The screen changes';
-        case 'music': return x.on === false ? 'The background music pauses' : 'The background music plays';
-        case 'host': return 'Opens your folder in Slides: there press “Show on the screen”';
-        case 'qa': var n = hub.questions().length; return 'Opens the questions' + (n ? ' · ' + n + ' waiting' : '');
-        case 'game': case 'quiz': case 'random': case 'photos': return 'Opens that tab: you go on there';
-        default: return 'A reminder · tap when it is done';
-      }
-    }
-    // the speaker's folder on the screen computer: by deck (a part of the name), else the speaker's name, surname, first name
-    function dayDeck(s) {
-      var L = dc && dc.state.list; if (!L || !L.decks) return null;
-      var ds = L.decks.filter(function (d) { return !d.sp && !d.ho; }), want = [];
-      if (s.x.deck) want.push(String(s.x.deck));
-      (s.it.by || []).forEach(function (k) {
-        var n = String((DPP[k] || {}).name || ''), w = n.split(/\s+/).filter(Boolean);
-        if (n) want.push(n); if (w.length > 1) { want.push(w[w.length - 1]); want.push(w[0]); }
-        want.push(k);
-      });
-      for (var i = 0; i < want.length; i++) {
-        var q = want[i].toLowerCase().trim(); if (q.length < 3) continue;
-        for (var j = 0; j < ds.length; j++) if (String(ds[j].name || '').toLowerCase().replace(/^[\d\s._-]+/, '').indexOf(q) >= 0) return ds[j];
-      }
-      return null;
-    }
-    // the speaker's intro video: a file named "<the speaker's name>_intro" (any case; spaces, _ or - between the words; a number
-    // in front and the extension do not matter) — first in the speaker's own folder, then in Screen, Host, any folder.
-    // file: in config.js — another name to look for instead.
-    function nrm(t) { return String(t || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').replace(/^\d+[\s._\-–—]*/, '').replace(/[\s_\-–—.]+/g, ' ').trim(); }
-    function introName(s) { return s.x.file ? String(s.x.file) : (((DPP[(s.it.by || [])[0]] || {}).name) || short(s.it)) + '_intro'; }
-    function isIntro(n) { return /(^| )intro( |$)/.test(nrm(n)); }
-    // a file by its name (number in front, extension, case, the word loop do not matter): Screen first, then Host, any folder
-    function bare(t) { return nrm(t).replace(/(^| )loop( |$)/g, ' ').replace(/ +/g, ' ').trim(); }
-    function findFile(name, first) {
-      var L = dc && dc.state.list; if (!L || !L.decks || !name) return null;
-      var want = bare(name), order = first ? [first] : [];
-      L.decks.forEach(function (d) { if (d.sp && order.indexOf(d) < 0) order.push(d); });
-      L.decks.forEach(function (d) { if (d.ho && order.indexOf(d) < 0) order.push(d); });
-      L.decks.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
-      for (var pass = 0; pass < 2; pass++) for (var i = 0; i < order.length; i++) {
-        var fs = order[i].files || [];
-        for (var j = 0; j < fs.length; j++) if (fs[j].c && (pass || fs[j].k === 'vid') && bare(fs[j].n) === want) return { d: order[i], f: j, n: fs[j].n, lp: !!fs[j].lp };
-      }
-      return null;
-    }
-    function dayFile(s) { return findFile(s.x.file, null); }
-    // show file f of folder d on the screen; sent again if the screen has not done it yet (it does a command once)
-    function showFile(v) {
-      var n = dc.cmd('show', v.d.id, { f: v.f });
-      [1500, 3500, 6000].forEach(function (ms) { setTimeout(function () { var p = dc.state.pv[v.d.id]; if (!(S.cfg.scene === 'slides' && S.cfg.deck === v.d.id && p && p.it && p.it.f === v.f)) dc.resend(n); }, ms); });
-    }
-    function dayIntro(s) {
-      var L = dc && dc.state.list; if (!L || !L.decks) return null;
-      var want = s.x.file ? [nrm(s.x.file)] : [], sur = [];
-      if (!s.x.file) (s.it.by || []).forEach(function (k) {
-        var n = nrm((DPP[k] || {}).name || k), w = n.split(' ');
-        if (n) want.push(n + ' intro'); if (w.length > 1) sur.push(w[w.length - 1]);
-      });
-      var own = dayDeck(s), order = own ? [own] : [];
-      L.decks.forEach(function (d) { if (d.sp && order.indexOf(d) < 0) order.push(d); });
-      L.decks.forEach(function (d) { if (d.ho && order.indexOf(d) < 0) order.push(d); });
-      L.decks.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
-      // 1: the exact name (a video first), 2: an "intro" file with the surname
-      for (var pass = 0; pass < 3; pass++) for (var i = 0; i < order.length; i++) {
-        var fs = order[i].files || [];
-        for (var j = 0; j < fs.length; j++) {
-          var f = fs[j], n = nrm(f.n); if (!f.c) continue;
-          var hit = pass < 2 ? want.indexOf(n) >= 0 && (pass === 1 || f.k === 'vid') : !s.x.file && f.k === 'vid' && isIntro(f.n) && sur.some(function (x) { return x.length > 2 && (' ' + n + ' ').indexOf(' ' + x + ' ') >= 0; });
-          if (hit) return { d: order[i], f: j, n: f.n };
-        }
-      }
-      return null;
-    }
-    // is a video playing on the screen right now (the intro before Start)?
-    function introPlaying() {
-      if (!dc || S.cfg.scene !== 'slides') return false;
-      var p = dc.state.pv[S.cfg.deck];
-      return !!(p && p.v && p.v.play && !p.v.end && p.it && p.it.k === 'vid');
-    }
-    function hostDeck() { var L = dc && dc.state.list; if (!L || !L.decks) return null; for (var i = 0; i < L.decks.length; i++) if (L.decks[i].ho) return L.decks[i]; return null; }
-    function dayMsg(t) { $('dMsg').textContent = t || ''; $('dMsg').hidden = !t; }
-    function dayMark(s) {
-      dQuiet = Date.now() + 700;                                          // the next step under the same finger waits a moment
-      dy.done[s.id] = Date.now(); delete dy.skip[s.id];
-      if (!dy.st[s.it.id]) dy.st[s.it.id] = Date.now();
-      daySave(); render();
-    }
-    function dayGo(t, sub) { if (sub) subG = sub; tab = t; keepTabs(); render(); dayShield(); window.scrollTo(0, 0); }
-    // a double tap must not do two steps: after a step the big button (and Skip) wait a moment; a step that opens another tab
-    // also swallows the taps of that moment there (the finger may be over a button of the new tab)
-    var dArm = '', dArmT = null, dArmAt = 0, dQuiet = 0;
-    function dayShield() {
-      var until = Date.now() + 700;
-      function eat(e) { if (Date.now() < until) { e.stopPropagation(); e.preventDefault(); } else document.removeEventListener('click', eat, true); }
-      document.addEventListener('click', eat, true);
-      setTimeout(function () { document.removeEventListener('click', eat, true); }, 800);
-    }
-    function dayDo(s) {
-      var x = s.x, d;
-      dayMsg('');
-      switch (x.k) {
-        case 'announce':
-          if (S.an && S.an.id && S.an.i === s.it.id && Date.now() - S.an.at < 10 * 60000) return dayMark(s);   // announced by hand just now
-          if (dArm !== s.id) { dArm = s.id; dArmAt = Date.now(); clearTimeout(dArmT); dArmT = setTimeout(function () { dArm = ''; render(); }, 4000); return render(); }
-          if (Date.now() - dArmAt < 400) return;                             // the second tap of a double tap: not a "yes"
-          dArm = ''; clearTimeout(dArmT); hub.announce(s.it.id); return dayMark(s);
-        case 'intro':
-          if (!dc) return dayMsg('This panel has no presentations key: use the tab Screen or Slides.');
-          var iv = dayIntro(s);
-          if (!iv) return dayMsg(dc.state.list ? 'No video “' + introName(s) + '” on the screen computer: put it into the folder Screen (or the speaker’s folder). If there is none, tap Skip.' : 'The screen has not sent its list of folders yet: is it on?');
-          return guard('Intro video · ' + iv.n, function () { showFile(iv); dayMark(s); });
-        case 'video':
-          if (!dc) return dayMsg('This panel has no presentations key: use the tab Screen.');
-          var vv = dayFile(s);
-          if (!vv) return dayMsg(dc.state.list ? 'No file “' + (x.file || '') + '” on the screen computer (folder Screen): use the tab Screen, or tap Skip.' : 'The screen has not sent its list of folders yet: is it on?');
-          var pv0 = dc.state.pv[vv.d.id];
-          if (S.cfg.scene === 'slides' && S.cfg.deck === vv.d.id && pv0 && pv0.it && pv0.it.f === vv.f && pv0.v && pv0.v.play) return dayMark(s);   // on already
-          return guard('Show “' + vv.n + '”', function () { showFile(vv); dayMark(s); });
-        case 'start':
-          if (!dc) return dayMsg('This panel has no presentations key: use the tab Slides.');
-          d = dayDeck(s);
-          if (!d && !dc.state.list) return dayMsg('The screen has not sent its list of folders yet: is it on? Or press Start in Slides by hand, then Skip here.');
-          if (!d) return dayMsg('No folder for ' + short(s.it) + ' on the screen computer. Open Slides and press Start there, then tap Skip here.');
-          if (S.cfg.live === d.id) return dayMark(s);
-          return guard('Start (slides) · ' + d.name, function () {
-            // the intro was the speaker's own file: his folder moves on to his first other file, so "Show on the screen"
-            // does not bring the intro back
-            var p = dc.state.pv[d.id], fi = p && p.it ? p.it.f : -1;
-            if (fi >= 0 && d.files[fi] && isIntro(d.files[fi].n)) for (var j = 0; j < d.files.length; j++) if (d.files[j].c && !isIntro(d.files[j].n)) { dc.cmd('file', d.id, { f: j }); break; }
-            hub.setCfg({ live: d.id, scene: 'blank' }); dc.timer('start', d.id); dayMark(s);
-          });
-        case 'stop':
-          d = dayDeck(s);
-          if (!S.cfg.live) return dayMark(s);                                // already stopped by hand
-          if (d && S.cfg.live !== d.id) { dayMsg('Someone else is presenting now: nothing stopped.'); return dayMark(s); }
-          // the timer stops too (the Slides tab does that only once it has been opened in this panel)
-          return guard('Stop (slides)', function () {
-            var tm = dc && dc.state.tm, was = S.cfg.live;
-            hub.setCfg({ live: '', scene: 'blank' });
-            if (tm && tm.st === 'run' && tm.d === was) dc.timer('stop');
-            dayMark(s);
-          });
-        case 'poll':
-          var pp = null; (C.polls || []).forEach(function (p) { if (p[0] === x.q) pp = p; });
-          if (!pp) return dayMsg('There is no ready-made poll “' + (x.q || '') + '” in config.js: use Game → Poll.');
-          if (S.now && S.now.k === 'poll' && S.now.open && S.now.q === pp[0] && (!S.now.au || S.now.au === 'all')) return dayMark(s);   // started by hand
-          return guard('Start poll', function () { if (hub.startPoll(pp[0], pp[1].slice(), 'all')) dayMark(s); });
-        case 'scene':                                                      // the check-in always with its QR code
-          if (S.cfg.scene === x.s && (x.s !== 'checkin' || S.cfg.qr)) return dayMark(s);
-          if (x.s === 'polls' && !hub.allPolls().length) return dayMsg('No polls yet: nothing to show. Tap Skip.');
-          if (!/^(checkin|blank|logo|polls)$/.test(x.s || '')) return dayMsg('Unknown screen “' + x.s + '” in config.js.');
-          return guard(dayLabel(s), function () { hub.setCfg(x.s === 'checkin' ? { scene: 'checkin', qr: true } : { scene: x.s }); dayMark(s); });
-        case 'music':
-          if (!dc) return dayMsg('This panel has no presentations key: use the tab Sound.');
-          var au = dc.state.au, sa = dc.state.sa;
-          if (!au || !au.bg || !au.bg.n) return dayMsg('No music on the screen computer (folder Music): tab Sound → Music.');
-          sndCmd({ a: 'bg', v: x.on === false ? 'pause' : 'play' }); dayMark(s);
-          if (x.on !== false && sa && sa.snd === 0) dayMsg('The screen’s sound is off until someone clicks once on the screen window (a browser rule).');
-          return;
-        case 'host':
-          if (!dc) return dayMsg('This panel has no presentations key: use the tab Slides.');
-          d = hostDeck();
-          if (!d) return dayMsg(dc.state.list ? 'No folder “Host” on the screen computer. Tap Skip, or open Slides.' : 'The screen has not sent its list of folders yet: is it on?');
-          dayMark(s); tab = 'slides'; keepTabs(); render(); dayShield();
-          if (deckUI) deckUI.open(d.id);
-          window.scrollTo(0, 0); return;
-        case 'game': dayMark(s); return dayGo('game', 'render');
-        case 'quiz': dayMark(s); return dayGo('game', 'quiz');
-        case 'random': dayMark(s); return dayGo('game', 'rnd');
-        case 'qa': dayMark(s); return dayGo('game', 'qs');
-        case 'photos': dayMark(s); return PH ? dayGo('photos') : render();
-        default: return dayMark(s);
-      }
-    }
-    $('dGo').addEventListener('click', function () {
-      var s = dayNext(); if (!s || Date.now() < dQuiet) return;
-      dayDo(s);
-      if (dayNext() !== s) dQuiet = Date.now() + 700;                    // a step was done: the next one waits a moment
-    });
-    $('dSkip').addEventListener('click', function () {
-      var s = dayNext(); if (!s || Date.now() < dQuiet) return;
-      dArm = ''; dy.skip[s.id] = Date.now(); daySave(); dayMsg(''); dQuiet = Date.now() + 600; render();
-    });
-    $('dayAlGo').addEventListener('click', function () { tab = 'day'; keepTabs(); render(); window.scrollTo(0, 0); });
-    twoClick($('dReset'), 'Start the day again', 'All steps undone?', function () { dy = dFresh(); daySave(); dOpen = ''; dayMsg(''); render(); });
-    // the list of the day: tap an item to see its steps (do one out of order, mark it done, or undo)
-    var dOpen = '';
-    function dayStepRow(s) {
-      var r = document.createElement('div'), sp = document.createElement('span'), sm = document.createElement('small');
-      sp.textContent = (dy.done[s.id] ? '✓ ' : dy.skip[s.id] ? '– ' : '') + dayLabel(s);
-      sm.textContent = dy.done[s.id] ? 'done ' + hhmm(dy.done[s.id]) : dy.skip[s.id] ? 'skipped' : (timed(s) ? 'at ' + hhmm(stepAt(s)) : '');
-      sp.appendChild(sm); r.appendChild(sp);
-      function btn(t, o, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (o ? ' o' : ''); b.textContent = t; b.addEventListener('click', fn); r.appendChild(b); }
-      if (sDone(s)) btn('Undo', false, function () {
-        delete dy.done[s.id]; delete dy.skip[s.id];
-        var first = 0; dSteps.forEach(function (o) { if (o.it === s.it && dy.done[o.id] && (!first || dy.done[o.id] < first)) first = dy.done[o.id]; });
-        if (first) dy.st[s.it.id] = first; else delete dy.st[s.it.id];
-        daySave(); render();
-      });
-      else { btn(dArm === s.id ? 'Send?' : 'Do', true, function () { dayDo(s); }); btn('Done', false, function () { dayMark(s); }); }
-      return r;
-    }
-    function dayRender() {
-      if (!dy || !dItems) return;                        // render() before this part of the page has run
-      if (dy.g !== S.db.round) { dy = dFresh(); daySave(); }
-      var now = Date.now(), s = dayNext(), it = s ? s.it : null;
-      // a reminder: a timed step (Q&A 5 min before the end…) when its time comes; an item's first step 2 min before it starts
-      var al = '';
-      if (s && dayUsed()) {
-        var at = stepAt(s), firstOfIt = !dy.st[it.id], due = timed(s) ? at : firstOfIt ? hm(it.from) - 120000 : null;
-        if (due != null && now >= due && now - due < 30 * 60000) {
-          al = timed(s) ? hhmm(at) + ' · ' + dayLabel(s) : short(it) + ' at ' + it.from + ' · ' + dayLabel(s);
-          if (!dy.rem[s.id]) { dy.rem[s.id] = now; daySave(); try { if (navigator.vibrate && !document.hidden) navigator.vibrate([200, 100, 200]); } catch (e) {} }
-        }
-      }
-      $('tDay').hidden = !al; $('tDay').classList.toggle('hot', !!al);
-      $('dayAl').hidden = !al || tab === 'day'; $('dayAlT').textContent = al;
-      if (tab !== 'day') return;
-      $('dDay').textContent = DP.day || 'The day';
-      $('dClk').textContent = hhmm(now);
-      $('dAl').hidden = !al; $('dAl').textContent = al ? 'Now: ' + al : '';
-      if (!s) {
-        $('dK').textContent = 'The day'; $('dT').textContent = dSteps.length ? 'All steps are done' : 'No plan in config.js'; $('dS').textContent = dSteps.length ? 'Thank you for this day.' : '';
-        $('dB').style.width = '100%'; $('dL').textContent = ''; $('dLate').textContent = '';
-        $('dGo').disabled = true; $('dGoT').textContent = 'Nothing left'; $('dGoS').textContent = ''; $('dGo').classList.remove('arm');
-        $('dThen').textContent = ''; $('dSkip').hidden = true;
-      } else {
-        var started = !!dy.st[it.id], from = hm(it.from), dur = itDur(it), t0 = itStart(it);
-        $('dK').textContent = started ? 'Now' : 'Next';
-        $('dT').textContent = short(it);
-        $('dS').textContent = (who(it) ? it.title + ' · ' : '') + it.from + (it.to ? '–' + it.to : '');
-        $('dB').style.width = started && dur ? Math.max(0, Math.min(100, (now - t0) / dur * 100)) + '%' : '0';
-        $('dL').textContent = started ? (dur ? (now - t0 <= dur ? mins(dur - (now - t0)) + ' left' : mins(now - t0 - dur) + ' over') : 'since ' + hhmm(t0))
-          : from != null && now < from ? 'starts at ' + it.from + ' · in ' + mins(from - now) : 'planned for ' + it.from;
-        var late = from == null ? 0 : started ? t0 - from : Math.max(0, now - from), lt = $('dLate');
-        lt.textContent = late >= 120000 ? mins(late) + ' behind' : late <= -120000 ? mins(late) + ' ahead' : 'on time';
-        lt.className = late >= 120000 ? 'late' : 'ok';
-        $('dGo').disabled = false; $('dGo').classList.toggle('arm', dArm === s.id);
-        $('dGoT').textContent = dArm === s.id ? 'Tap again: send to the phones' : dayLabel(s);
-        var sat = stepAt(s);
-        $('dGoS').textContent = (timed(s) && sat > now ? 'At ' + hhmm(sat) + ' (in ' + mins(sat - now) + ') · ' : '') + daySub(s);
-        var n2 = dayNext(s); $('dThen').textContent = n2 ? 'Then: ' + dayLabel(n2) + (n2.it !== it ? ' (' + short(n2.it) + ')' : '') : 'Then: the end of the day';
-        $('dSkip').hidden = false;
-      }
-      // the list
-      var box = $('dList'), sig = JSON.stringify([dy.done, dy.skip, dOpen, dArm, s ? s.id : '', dc && dc.state.list ? dc.state.list.decks.length : 0]);
-      if (box.getAttribute('data-s') === sig) return;
-      box.setAttribute('data-s', sig); box.innerHTML = '';
-      dItems.forEach(function (d) {
-        var it2 = d.it, allDone = d.steps.length && d.steps.every(sDone), isNow = s && s.it === it2;
-        var w = document.createElement('div'); w.className = 'dit' + (isNow ? ' now' : allDone ? ' done' : '');
-        var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-expanded', dOpen === it2.id ? 'true' : 'false');
-        var t = document.createElement('span'); t.className = 't'; t.textContent = it2.from || '';
-        var tx = document.createElement('span'), nm = document.createElement('b'); nm.style.fontWeight = '400';
-        nm.textContent = (allDone ? '✓ ' : isNow ? '● ' : '') + short(it2); tx.appendChild(nm);
-        if (who(it2)) { var tl = document.createElement('small'); tl.style.cssText = 'display:block;color:var(--mute);font-size:12px;margin-top:2px'; tl.textContent = it2.title; tx.appendChild(tl); }
-        var chips = document.createElement('span'); chips.style.display = 'block';
-        d.steps.forEach(function (st) { var c = document.createElement('span'); c.className = 'dch' + (sDone(st) ? ' ok' : ''); c.textContent = dChip[st.x.k] || st.x.k; chips.appendChild(c); });
-        tx.appendChild(chips);
-        b.appendChild(t); b.appendChild(tx);
-        b.addEventListener('click', function () { dOpen = dOpen === it2.id ? '' : it2.id; render(); });
-        w.appendChild(b);
-        if (dOpen === it2.id) { var sl = document.createElement('div'); sl.className = 'dst'; d.steps.forEach(function (st) { sl.appendChild(dayStepRow(st)); }); if (!d.steps.length) { var e = document.createElement('div'); e.textContent = 'No steps for this item.'; sl.appendChild(e); } w.appendChild(sl); }
-        box.appendChild(w);
-      });
-    }
-    setInterval(function () { if (!document.hidden) dayRender(); }, 2000);
-
     // people first and big, the percent small after them
     function numPc(sp, v, tot) {
       if (!sp.firstChild || sp.firstChild.tagName !== 'STRONG') sp.innerHTML = '<strong></strong><small></small>';
@@ -1569,7 +1184,6 @@ h2.sec{margin-top:30px;font-size:22px}
       document.querySelectorAll('#subS button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === subS ? 'true' : 'false'); });
       $('p-checkin').hidden = tab !== 'checkin'; $('p-slides').hidden = tab !== 'slides'; $('p-snd').hidden = tab !== 'snd'; $('p-scr').hidden = tab !== 'scr';
       $('p-photos').hidden = tab !== 'photos'; if (tab === 'photos') phUI();
-      $('p-day').hidden = tab !== 'day'; dayRender();
       $('p-game').hidden = !(gm && (subG === 'render' || subG === 'quiz')); $('gRender').hidden = subG !== 'render'; $('gQuiz').hidden = subG !== 'quiz';
       $('p-rnd').hidden = !(gm && subG === 'rnd'); $('p-poll').hidden = !(gm && subG === 'poll'); $('p-qs').hidden = !(gm && subG === 'qs');
       if (tab === 'slides') { slidesUI(); renderAn(); }
