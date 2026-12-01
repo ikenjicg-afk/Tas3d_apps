@@ -970,6 +970,9 @@
     // px/<folder>/c and /n: the pictures of the current and the next slide — big, so they go apart: over their own
     // connections, one at a time, and only when the position has stayed for a moment. A slow upload of a picture never
     // holds back a position, and a picture that failed is sent again.
+    // px/<folder>/p and /a (1.12): the slide before and the one after the next — after c and n. The speaker's page has them
+    // ready: after a step forward the new "next" is already there (it was /a), after a step back the new current (it was /p),
+    // and the tablet shows the slide before. The host panel does not listen to these two.
     const pvT = {};
     const at = (d) => Math.min(pos[d.id] || 0, Math.max(0, d.total - 1));
     function pubPv(d0) {
@@ -995,22 +998,39 @@
     let picBusy = false;
     function pics(d0, wait) {
       const id = d0.id;
-      clearTimeout(picT[id]);
+      clearTimeout(picT[id]); dropSide(id);
       picT[id] = setTimeout(async () => {
         const d = byId[id]; if (!d || !d.total) return;
         const i = at(d);
         const cur = await thumb(d, i), nxt = await thumb(d, i + 1);
         if (byId[id] !== d || at(d) !== i) return;     // moved again meanwhile: that move asks for its own pictures
-        wantPic(id + '/c', { total: d.total, i, img: cur }, isOn(d));
         wantPic(id + '/n', { total: d.total, i: i + 1, img: i + 1 < d.total ? nxt : '' }, isOn(d));
+        wantPic(id + '/c', { total: d.total, i, img: cur }, isOn(d));     // (the current one goes first)
         thumb(d, i + 2); if (i > 0) thumb(d, i - 1);
+        // the slide before and the one after the next: only once the speaker has stayed on this slide a moment, and after
+        // c and n — on a slow connection they never hold back the two pictures that matter
+        clearTimeout(sideT[id]);
+        sideT[id] = setTimeout(async () => {
+          if (byId[id] !== d || at(d) !== i || Date.now() < picSlowTill) return;   // a slow connection now: c and n only
+          const prv = await thumb(d, i - 1), ahd = await thumb(d, i + 2);
+          if (byId[id] !== d || at(d) !== i) return;
+          if (i > 0) wantPic(id + '/p', { total: d.total, i: i - 1, img: prv }, false);
+          if (i + 2 < d.total) wantPic(id + '/a', { total: d.total, i: i + 2, img: ahd }, false);
+          thumb(d, i + 3); if (i > 1) thumb(d, i - 2);
+        }, 1200);
       }, wait);
+    }
+    const sideT = {};
+    let picSlowTill = 0;                               // a picture took long to go up: no side pictures for a while
+    function dropSide(id) {                            // moved: the side pictures of the old place are not sent any more
+      clearTimeout(sideT[id]);
+      ['/p', '/a'].forEach((x) => { const k = id + x, q = picQ.indexOf(k); delete picWant[k]; if (q >= 0) picQ.splice(q, 1); });
     }
     const againAt = {};
     function picsAgain(d) {
       if (Date.now() - (againAt[d.id] || 0) < 2000) return;   // several remotes ask at once: one answer
       againAt[d.id] = Date.now();
-      delete picSent[d.id + '/c']; delete picSent[d.id + '/n']; pics(d, 0);
+      ['c', 'n', 'p', 'a'].forEach((x) => { delete picSent[d.id + '/' + x]; }); pics(d, 0);
     }
     function wantPic(k, o, first) {
       const s = picSent[k];
@@ -1027,7 +1047,9 @@
         const k = picQ.shift(), o = picWant[k], t = B + '/px/' + k;
         if (!o) continue;
         try {
+          const t0 = Date.now();
           await picLinks.pub(t, await seal(t, { sn, t: Date.now(), total: o.total, i: o.i, img: o.img }), { qos: 1, retain: true });
+          if (o.img && Date.now() - t0 > 900) picSlowTill = Date.now() + 30000;
           picSent[k] = o; if (picWant[k] === o) delete picWant[k];
         } catch (e) {                                  // no connection, or too slow this time: again in a moment
           if (picWant[k] === o && picQ.indexOf(k) < 0) picQ.push(k);

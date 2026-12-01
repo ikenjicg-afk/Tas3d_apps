@@ -71,7 +71,10 @@ window.TAS3D_CHECKIN = {
     ssalt: '4564344c5f5c5d59c48e5cfb395f3c52',
     check: 'b15a99081a9a4f15e15206b9833109d88978775d1b920ce986e55011cd5bea40bd52aee9200dc8bd',
     hsalt: 'd6c48d2d9d4b939d25b712c6a483ce87',
-    wrap: '129ddf7e4e4b9bbda771f54a7a8b1c6678470a4bacb9fe137ca89db27c46342419c898bf56b9f73b804c2036ef0477b64b55d7b4bc13c4bb67407163'
+    wrap: '129ddf7e4e4b9bbda771f54a7a8b1c6678470a4bacb9fe137ca89db27c46342419c898bf56b9f73b804c2036ef0477b64b55d7b4bc13c4bb67407163',
+    // open: the slides key itself (64 hex) — the speakers' page then opens with no password for anybody who has its address
+    // (1.12, the organizer: "remove the speakers' password"). '' = the password (or the host's QR / link) is needed.
+    open: '7cfafaab8e811a6507e1eac50f39162e723641011190a899ec08a8a6bee6e808'
   },
   // ready-made polls in the host panel, numbered in this order (the host can also write a new one). [question, answers (2–8),
   // way]: way.m — how many answers each guest may choose (2–4; without it one); way.x — the number of the answer (from 0)

@@ -167,9 +167,12 @@
     }
     // ---------- pictures of the slides: they come apart from the positions (px/<folder>/c = current, /n = next), over
     // connections of their own, so a picture on a slow phone network never holds back "which slide is on"
-    var pics = {}, picQ = [];
+    // none: slides the screen could not make a picture of (a video it cannot read): shown as such, not asked for again
+    var pics = {}, picQ = [], none = {};
     function keepPic(id, total, i, src) {
+      if (src === '' && i >= 0 && i < total) { if (!none[id + '|' + total + '|' + i]) { none[id + '|' + total + '|' + i] = 1; S.picN++; } return; }
       if (!src || typeof src !== 'string' || src.slice(0, 11) !== 'data:image/') return;
+      delete none[id + '|' + total + '|' + i];
       var k = id + '|' + total + '|' + i;
       if (pics[k] === src) return;
       if (!(k in pics)) { picQ.push(k); if (picQ.length > 160) delete pics[picQ.shift()]; }
@@ -182,7 +185,7 @@
       box.open(t, x).then(function (d) {
         if (!d || !Number.isInteger(d.i) || !Number.isInteger(d.total)) return;
         var id = t.slice(B.length + 4).split('/')[0];
-        if (d.img) { keepPic(id, d.total, d.i, d.img); changed(); }
+        if (typeof d.img === 'string') { keepPic(id, d.total, d.i, d.img); changed(); }
       });
     }, function () {});
     // which pictures this device needs now: every folder's current slide (the host's list), or all of one folder
@@ -312,6 +315,8 @@
       next: function (ids) { ids = ids.filter(Boolean); if (ids.join() === nextOf.join()) return; nextOf = ids; picFilters(); },
       // the picture of slide i of a folder ('' = not here yet)
       pic: function (id, total, i) { return pics[id + '|' + total + '|' + i] || ''; },
+      // the screen has said it has no picture of this slide (a video it cannot read)
+      nopic: function (id, total, i) { return !!none[id + '|' + total + '|' + i]; },
       // how many screen pages are open right now (they say "I am here" every 8 s; a closed one says goodbye)
       screens: function () { var n = 0, now = Date.now(); for (var k in S.screens) if (now - S.screens[k].at < 20000) n++; return n; },
       screenOn: function () { return (S.saAt && Date.now() - S.saAt < 20000) || (S.scrAt && Date.now() - S.scrAt < 20000); },
@@ -379,6 +384,9 @@
     '.dk-note{margin-top:8px;color:var(--mute);font-size:14px}.dk-note:empty{display:none}' +
     '.dk-nx{margin-top:22px;display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;align-items:center}' +
     '.dk-nx .th{aspect-ratio:16/9;background:#000 center/contain no-repeat;border:1px solid #262625}' +
+    // an empty preview says why (its picture is coming, or there is none) instead of being a plain black box
+    '.dk-nx .th,.dk-pr .th{position:relative}' +
+    '.dk-nx .th[data-ph]:not([data-ph=""]):after,.dk-pr .th[data-ph]:not([data-ph=""]):after{content:attr(data-ph);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:6px;text-align:center;color:var(--mute);font-size:12px;line-height:1.3}' +
     '.dk-nx p{font-size:14px;color:var(--mute)}.dk-nx p b{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-bottom:3px}' +
     '.dk-fh{margin-top:26px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mute)}' +
     '.dk-files{margin:8px 0 0;padding:0;list-style:none;border-top:1px solid var(--rule)}' +
@@ -471,7 +479,7 @@
       return typeof o === 'number' && o % 1 === 0 && f && f.c ? Math.max(0, Math.min(f.c - 1, o)) : 0;
     }
     function fileOf(d, i) { for (var k = 0; k < d.files.length; k++) { var f = d.files[k]; if (f.c && i >= f.from && i < f.from + f.c) return k; } return -1; }
-    var pixFor = '', pixAt = 0;                          // a slide whose picture is missing here, and since when
+    var pixFor = '', pixAt = 0, pixN = 0;                          // a slide whose picture is missing here, and since when
 
     root.innerHTML = '';
     var R = {};
@@ -673,6 +681,10 @@
         if (th.getAttribute('data-u') !== src) { th.setAttribute('data-u', src); th.style.backgroundImage = src ? 'url("' + src + '")' : ''; }
       });
     }
+    // what a small preview says while its picture is not here (instead of a plain black box)
+    function thumbNote(id, total, k, it) {
+      return 'Slide ' + (k + 1) + (cl.nopic(id, total, k) ? (it && it.k === 'vid' ? ' · video' : ' · no picture') : ' · coming…');
+    }
     function renderDeck(d, lv) {
       var p = S.pv[open] || null, isOn = onScreen(open), isLive = S.cfg.live === open, ctl = mayControl(open);
       if (pend && (Date.now() - pend.at > 10000 || (p && p.ack === pend.n))) pend = null;
@@ -704,15 +716,18 @@
       var fits = !!(p && d && p.total === total);       // not a state left from before the folder changed
       if (i > total - 1) i = Math.max(0, total - 1);
       var src = cl.pic(open, total, i);
-      // no picture of this slide here (a broker lost it, or this phone was away): ask the screen for it, at most every 4 s
-      if (!src && total && lv && fits && !pend) {
-        var pk = open + '|' + i;
-        if (pixFor !== pk) { pixFor = pk; pixAt = Date.now(); }
-        else if (Date.now() - pixAt > 2500) { pixAt = Date.now() + 1500; cl.cmd('pix', open); }
-      } else if (src) pixFor = '';
+      // no picture of this slide here (a broker lost it, or this phone was away): ask the screen for it, at most every 4 s.
+      // The next one and (the speaker's tablet) the one before too: those are asked for once per slide, not again and again
+      var miss = function (k) { return k >= 0 && k < total && !cl.pic(open, total, k) && !cl.nopic(open, total, k); };
+      var curMiss = !src && !cl.nopic(open, total, i), sideMiss = miss(i + 1) || (!host && miss(i - 1));
+      if ((curMiss || sideMiss) && total && lv && fits && !pend) {
+        var pk = open + '|' + i + (curMiss ? '' : '|s');
+        if (pixFor !== pk) { pixFor = pk; pixAt = Date.now(); pixN = 0; }
+        else if (Date.now() - pixAt > 2500 && (curMiss || pixN < 1)) { pixAt = Date.now() + 1500; pixN++; cl.cmd('pix', open); }
+      } else pixFor = '';
       var it = itemAt(d, i) || (fits && !pend ? p.it : null);
       if (src) { if (cur.getAttribute('src') !== src) cur.setAttribute('src', src); cur.hidden = false; } else cur.hidden = true;
-      R.ph.textContent = src ? '' : !d ? '' : !total ? 'No slides in this folder yet.' : 'Slide ' + (i + 1) + ' · its picture is coming…';
+      R.ph.textContent = src ? '' : !d ? '' : !total ? 'No slides in this folder yet.' : cl.nopic(open, total, i) ? 'Slide ' + (i + 1) + ' · ' + (it && it.k === 'vid' ? 'video' : 'no picture') : 'Slide ' + (i + 1) + ' · its picture is coming…';
       R.pv.classList.toggle('wait', !!pend);
       R.tag.textContent = it && it.k === 'vid' ? 'Video' + (it.dur ? ' · ' + mmss(it.dur) : '') + (it.lp ? ' · loop' : '') + (p && p.v && !pend ? (p.v.play ? ' · playing' : p.v.end ? ' · ended' : ' · paused') : '') : '';
       R.posN.textContent = total ? (i + 1) + ' / ' + total : '';
@@ -746,16 +761,18 @@
       R.nx.hidden = !d || !total;
       var nsrc = cl.pic(open, total, i + 1);
       R.nxt.style.backgroundImage = nsrc && i + 1 < total ? 'url("' + nsrc + '")' : '';
+      R.nxt.setAttribute('data-ph', nsrc || i + 1 >= total ? '' : thumbNote(open, total, i + 1, nxi));
       nxp.innerHTML = '';
       nxp.appendChild(el('b', '', 'Next'));
       nxp.appendChild(document.createTextNode(i + 1 >= total ? 'This is the last slide.' : nxi ? what(nxi) : ''));
-      // ---- previous (shown on tablets only; the picture is kept from when that slide was the current or the next one)
+      // ---- previous (shown on tablets only; its picture comes as px/<folder>/p, or is kept from when it was on)
       R.pr.hidden = !d || !total;
-      var psrc = i > 0 ? cl.pic(open, total, i - 1) : '';
+      var psrc = i > 0 ? cl.pic(open, total, i - 1) : '', pvi = i > 0 ? itemAt(d, i - 1) : null;
       R.prt.style.backgroundImage = psrc ? 'url("' + psrc + '")' : '';
+      R.prt.setAttribute('data-ph', psrc || i <= 0 ? '' : thumbNote(open, total, i - 1, pvi));
       prp.innerHTML = '';
       prp.appendChild(el('b', '', 'Previous'));
-      prp.appendChild(document.createTextNode(i <= 0 ? 'This is the first slide.' : 'Slide ' + i));
+      prp.appendChild(document.createTextNode(i <= 0 ? 'This is the first slide.' : pvi ? what(pvi) : 'Slide ' + i));
       // ---- files
       // where each other presentation was left (from the screen): it opens there again
       var cf = it ? it.f : -1;

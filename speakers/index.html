@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '8207bab15a';</script>
+<script>window.TAS3D_BUILD = 'e3ea233c20';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Speakers — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -77,9 +77,9 @@ button,input{font:inherit;color:inherit}
     save PowerPoint and Keynote as PDF.</p>
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=445a8065"></script>
+<script src="../assets/config.js?v=c7dadeeb"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/deck.js?v=4ebcdf96"></script>
+<script src="../assets/deck.js?v=8ddcf697"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -94,6 +94,7 @@ button,input{font:inherit;color:inherit}
     }
     setInterval(status, 1000); status();
     var t = null, b = $('logout');
+    if ((window.TAS3D_CHECKIN.slides || {}).open) b.parentNode.hidden = true;   // no password: nothing to log out of
     b.addEventListener('click', function () {
       if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Log out for sure?'; t = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Log out'; }, 4000); return; }
       clearTimeout(t); TasSlidesKey.logoutSpeakers(); location.href = '../hi/';
@@ -108,6 +109,9 @@ button,input{font:inherit;color:inherit}
     return TasSlidesKey.useKey(m[1]).then(function (ok) { if (ok || TasSlidesKey.get()) start(); else showLogin('This QR code is old. Ask the host for a new one, or enter the speakers\u2019 password.'); });
   }
   if (TasSlidesKey.get()) return start();
+  // no password for the speakers (1.12, the organizer): config.js → slides.open carries the key, the page opens straight away
+  var OPEN = (window.TAS3D_CHECKIN.slides || {}).open;
+  if (OPEN) return TasSlidesKey.useKey(OPEN).then(function (ok) { if (ok) start(); else showLogin(''); });
   showLogin('');
   function showLogin(msg) {
   var form = $('login'), input = $('pass'), err = form.querySelector('.err'), btn = form.querySelector('button');
@@ -118,6 +122,10 @@ button,input{font:inherit;color:inherit}
     if (!input.value) return;
     btn.disabled = true; err.textContent = '';
     TasSlidesKey.speakers(input.value).then(function (good) {
+      if (good) return true;
+      // the host's password opens the speakers' page too
+      return TasSlidesKey.fromHost(input.value).then(function (k) { return TasSlidesKey.useKey(k); }, function () { return false; });
+    }).then(function (good) {
       btn.disabled = false;
       if (good) { input.value = ''; start(); }
       else { err.textContent = 'Wrong password.'; input.select(); }
