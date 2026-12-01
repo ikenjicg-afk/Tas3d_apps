@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'de2bc23685';</script>
+<script>window.TAS3D_BUILD = 'f639677c85';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -203,6 +203,13 @@ section.pane{margin-top:24px}
 #subG button:nth-child(-n+3){grid-column:span 2}
 @media (min-width:620px){#subG{grid-template-columns:repeat(5,1fr)}#subG button,#subG button:nth-child(-n+3){grid-column:span 1}}
 .big{font-size:clamp(64px,18vw,140px);line-height:.85;letter-spacing:-.02em}
+.finh{margin-top:8px;font-size:30px;line-height:1.05;font-weight:400;letter-spacing:-.01em}
+.fstats{margin-top:14px;border-top:1px solid var(--rule)}
+.fstats div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--rule);font-size:16px}
+.fstats div b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fstats div.no{color:var(--mute)}.fstats div.no b{font-weight:400}
+.btn.finb{flex:1 1 100%;width:100%;min-height:64px;font-size:16px}
+#p-final .finh+.hint{margin-top:10px}
 .rows{margin-top:20px;border-top:1px solid var(--rule)}
 .rows div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
 .rows div span:nth-child(2){color:var(--mute);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
@@ -315,6 +322,7 @@ h2.sec{margin-top:30px;font-size:22px}
     <button type="button" role="tab" data-tab="snd" aria-selected="false">Sound<em id="tS" class="dot" hidden></em></button>
     <button type="button" role="tab" data-tab="scr" aria-selected="false">Screen<em id="tX" class="dot" hidden></em></button>
     <button type="button" role="tab" data-tab="photos" aria-selected="false" id="tabPh" hidden>Photos<em id="tPh" hidden></em></button>
+    <button type="button" role="tab" data-tab="final" aria-selected="false">Final<em id="tF" class="dot hot" hidden></em></button>
     </div>
   </div>
   <!-- inside Game: everything the hall takes part in; inside Sound: short tracks and background music -->
@@ -480,6 +488,15 @@ h2.sec{margin-top:30px;font-size:22px}
     <div class="phg" id="phGrid"></div>
   </section>
 
+  <section class="pane" id="p-final" hidden>
+    <p class="kick">The end of the day</p>
+    <h2 class="finh">Results of the day</h2>
+    <p class="hint">Everything the hall did today, on the screen at once: counted live since the last Reset.</p>
+    <div class="fstats" id="fStats"></div>
+    <div class="b" style="margin-top:18px"><button type="button" class="btn o finb" id="fShow">Show the results of the day</button></div>
+    <p class="hint" id="fHint"></p>
+  </section>
+
   <section class="pane" id="p-scr" hidden>
     <p class="hint bad" id="spSt" hidden></p>
     <div id="spBox" hidden>
@@ -545,10 +562,10 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=26eea941"></script>
+<script src="../assets/config.js?v=445a8065"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=c65ae34e"></script>
-<script src="../assets/deck.js?v=ef7de7dc"></script>
+<script src="../assets/hub.js?v=8151da6d"></script>
+<script src="../assets/deck.js?v=6010020d"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -564,7 +581,7 @@ h2.sec{margin-top:30px;font-size:22px}
     var tab = 'checkin', subG = 'render', subS = 'trk';
     try { tab = localStorage.getItem('tas3d-host-tab') || 'checkin'; subG = localStorage.getItem('tas3d-host-subg') || 'render'; subS = localStorage.getItem('tas3d-host-subs') || 'trk'; } catch (e) {}
     if (/^(poll|qs|rnd)$/.test(tab)) { subG = tab; tab = 'game'; }      // remembered from before these moved into Game
-    if (!/^(checkin|slides|game|snd|scr)$/.test(tab)) tab = 'checkin';
+    if (!/^(checkin|slides|game|snd|scr|final)$/.test(tab)) tab = 'checkin';
     if (!/^(render|quiz|rnd|poll|qs)$/.test(subG)) subG = 'render';
     if (!/^(trk|mus)$/.test(subS)) subS = 'trk';
     function keepTabs() { try { localStorage.setItem('tas3d-host-tab', tab); localStorage.setItem('tas3d-host-subg', subG); localStorage.setItem('tas3d-host-subs', subS); } catch (e) {} }
@@ -587,6 +604,45 @@ h2.sec{margin-top:30px;font-size:22px}
     // opening the screen from here brings the presentations key with it (after # it is not sent anywhere)
     var key = TasSlidesKey.get();
     $('openScreen').href = '../screen/' + (window.TAS3D_BUILD ? '?v=' + window.TAS3D_BUILD : '') + (key ? '#k=' + key : '');
+
+    // ---- the tab Final (1.12): the day in numbers and one button — the screen shows "Results of the day" (scene final);
+    // the same button takes it off again (back to the check-in screen with the QR). The numbers are the hub's (dayStats:
+    // what the screen has counted comes with its message /day); the photos are counted from the organizer's folder.
+    var finPh = -1, finPhAt = 0;
+    function fnum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
+    function finalUI() {
+      var on = S.cfg.scene === 'final';
+      $('tF').hidden = !on;
+      if (tab !== 'final') return;
+      if (PH && !phLoading && Date.now() - finPhAt > 60000) {     // one look a minute while this tab is open
+        finPhAt = Date.now();
+        TasPhotos.list().then(function (a) { finPh = a.length; if (tab === 'final') finalUI(); }, function () {});
+      }
+      var d = hub.dayStats(), rows = [
+        ['Checked in', d.guests ? fnum(d.guests) : '', '0'],
+        ['Reactions', d.rx ? fnum(d.rx) : '', 'none yet'],
+        ['Questions from the hall', d.q ? fnum(d.q) : '', 'none yet'],
+        ['Polls · votes', d.polls ? d.polls + ' · ' + fnum(d.votes) : '', 'no poll with votes'],
+        ['Photos of the day', finPh > 0 ? fnum(finPh) : '', PH ? (finPh < 0 ? '…' : 'none yet') : 'off'],
+        ['Countries and cities', d.places ? fnum(d.places.n) : '', 'after the poll “Откуда вы?”'],
+        ['Render game', d.gm ? d.gm.np + (d.gm.np === 1 ? ' person' : ' people') + ' · ' + Math.floor(Math.round(d.gm.ms / 1000) / 60) + ':' + ('0' + Math.round(d.gm.ms / 1000) % 60).slice(-2) : '', 'not played'],
+        ['Networking', d.nw ? d.nw.m + (d.nw.m === 1 ? ' pair met' : ' pairs met') + ' · ' + d.nw.p + ' matched' : '', 'nobody yet']
+      ];
+      var sig = JSON.stringify(rows), box = $('fStats');
+      if (box.getAttribute('data-s') !== sig) {
+        box.setAttribute('data-s', sig); box.innerHTML = '';
+        rows.forEach(function (r) { var e = document.createElement('div'); e.className = r[1] ? '' : 'no'; e.innerHTML = '<span></span><b></b>'; e.querySelector('span').textContent = r[0]; e.querySelector('b').textContent = r[1] || r[2]; box.appendChild(e); });
+      }
+      var scrOn = S.screenSeen && Date.now() - S.screenSeen < 20000;
+      $('fShow').textContent = on ? 'On the screen · take off' : 'Show the results of the day';
+      $('fShow').className = 'btn finb' + (on ? '' : ' o');
+      $('fHint').textContent = on ? 'The screen shows the results now. Tap again: back to the check-in screen with the QR code.'
+        : 'One tap and the screen shows them. A part with nothing in it (for example a game that was not played) is left out there.' + (scrOn ? '' : ' The screen is off now.');
+    }
+    $('fShow').addEventListener('click', function () {
+      if (S.cfg.scene === 'final') guard('Take the results off the screen', function () { hub.setCfg({ scene: 'checkin' }); });
+      else guard('Show the results of the day', function () { hub.setCfg({ scene: 'final' }); });
+    });
 
     // ---- the guests' photos: the same list as the guests', from the Google script (checkin/photos.js). A tap chooses one,
     // "Show on the screen" puts it there (the screen checks that it is in the organizer's folder). render() runs on every
@@ -665,7 +721,7 @@ h2.sec{margin-top:30px;font-size:22px}
     var warnGo = null, warnAt = 0;
     function gameOn() { return (/^(ready|run|hang|boot|bsod)$/.test(S.game.st) && S.cfg.scene === 'game') || (/^(ready|ask|show)$/.test(S.quiz.st) && S.cfg.scene === 'quiz'); }
     function onNow() {
-      var sc = S.cfg.scene, nm = { blank: 'a blank screen', logo: 'the logo', qr: 'the QR code', checkin: 'the check-in', poll: 'the poll', polls: 'all poll results', shift: 'the change of a poll', game: 'the game', quiz: 'the quiz', photos: 'a guest’s photo' }[sc];
+      var sc = S.cfg.scene, nm = { blank: 'a blank screen', logo: 'the logo', qr: 'the QR code', checkin: 'the check-in', poll: 'the poll', polls: 'all poll results', final: 'the results of the day', shift: 'the change of a poll', game: 'the game', quiz: 'the quiz', photos: 'a guest’s photo' }[sc];
       if (sc === 'slides') {
         nm = 'slides';
         if (dc && dc.state.list) dc.state.list.decks.forEach(function (d) { if (d.id === S.cfg.deck) nm = d.sp ? 'a picture from “Screen”' : 'slides · ' + d.name; });
@@ -1207,6 +1263,7 @@ h2.sec{margin-top:30px;font-size:22px}
       document.querySelectorAll('#subS button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-sub') === subS ? 'true' : 'false'); });
       $('p-checkin').hidden = tab !== 'checkin'; $('p-slides').hidden = tab !== 'slides'; $('p-snd').hidden = tab !== 'snd'; $('p-scr').hidden = tab !== 'scr';
       $('p-photos').hidden = tab !== 'photos'; if (tab === 'photos') phUI();
+      $('p-final').hidden = tab !== 'final'; finalUI();
       $('p-game').hidden = !(gm && (subG === 'render' || subG === 'quiz')); $('gRender').hidden = subG !== 'render'; $('gQuiz').hidden = subG !== 'quiz';
       $('p-rnd').hidden = !(gm && subG === 'rnd'); $('p-poll').hidden = !(gm && subG === 'poll'); $('p-qs').hidden = !(gm && subG === 'qs');
       if (tab === 'slides') { slidesUI(); renderAn(); }

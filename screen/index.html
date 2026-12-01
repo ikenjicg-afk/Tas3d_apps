@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'de2bc23685';</script>
+<script>window.TAS3D_BUILD = 'f639677c85';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -139,6 +139,31 @@ html.sc-shift .qr{display:none}
 .shrow .d{font-size:var(--sd,3.6rem);line-height:1;font-variant-numeric:tabular-nums;text-align:right;letter-spacing:var(--tr-l);color:var(--mute)}
 .shrow .d.up{color:var(--orange)}
 .shiftv .pn{margin-top:2rem;font-size:1.5rem}
+
+/* the results of the day (host: tab Final) */
+html.sc-final .qr{display:none}
+.main.finv,html.noqr .main.finv{grid-column:1/-1;display:flex;flex-direction:column;align-self:stretch;align-items:stretch;justify-content:center;min-height:0;padding-top:1.2rem;text-align:left}
+.finv .fh{margin-top:.7rem;font-size:4.4rem;line-height:1;letter-spacing:var(--tr-xl)}
+.ftop{margin-top:2rem;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.ftop .c{padding:1.5rem 1.5rem 1.6rem;border-left:1px solid var(--rule);min-width:0}
+.ftop .c:first-child{padding-left:0;border-left:0}
+.ftop .n{font-size:6.6rem;line-height:.95;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ftop .c.o .n{color:var(--orange)}
+.ftop.long .n{font-size:5.2rem}                     /* a number of six digits or more somewhere: all four a little smaller */
+.ftop .t{margin-top:.8rem;font-size:1.4rem;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbot{margin-top:2rem;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);column-gap:3.2rem;align-items:start}
+.fbot.solo{grid-template-columns:minmax(0,46rem)}
+.fbot .k{font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.frole{margin-top:.8rem}
+.frole div{display:grid;grid-template-columns:9.5rem minmax(0,1fr) 3.6rem;align-items:center;column-gap:1rem;padding:.48rem 0;border-top:1px solid var(--rule);font-size:1.3rem}
+.frole i{display:block;height:.85rem;background:#3a3a38}
+.frole div.lead i{background:var(--orange)}
+.frole b{text-align:right;font-variant-numeric:tabular-nums}
+.ffacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.8rem 3.2rem}
+.ffacts.one{grid-template-columns:minmax(0,1fr)}
+.ffacts .n{margin-top:.7rem;font-size:5rem;line-height:.9;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ffacts .f.o .n{color:var(--orange)}
+.ffacts .t{margin-top:.6rem;font-size:1.25rem;line-height:1.25;color:var(--mute)}
 
 /* every poll of the day at once (host: Poll → Show all results) */
 html.sc-polls .qr{display:none}
@@ -434,6 +459,13 @@ html.pv .ctl,html.pv .setp{display:none!important}
     <div class="pgrid" id="pGrid"></div>
   </section>
 
+  <section class="main finv" id="vFinal" hidden>
+    <p class="lbl pk">TAS3D 2026 · Results of the day</p>
+    <h2 class="fh">Today we did this together</h2>
+    <div class="ftop" id="fTop"></div>
+    <div class="fbot" id="fBot"><div id="fRoleBox"><p class="k">Who was here</p><div class="frole" id="fRoles"></div></div><div class="ffacts" id="fFacts"></div></div>
+  </section>
+
   <section class="main pollv" id="vPoll" aria-live="polite" hidden>
     <p class="lbl pk" id="pK">Poll · voting open</p>
     <h2 class="pq" id="pQ"></h2>
@@ -637,10 +669,10 @@ html.pv .ctl,html.pv .setp{display:none!important}
   document.addEventListener('visibilitychange', function () { if (document.hidden) Object.keys(frames).forEach(function (id) { if (!frames[id].t) byTimer(id); }); });
 })();
 </script>
-<script src="../assets/config.js?v=26eea941"></script>
+<script src="../assets/config.js?v=445a8065"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=c65ae34e"></script>
-<script src="../assets/deck.js?v=ef7de7dc"></script>
+<script src="../assets/hub.js?v=8151da6d"></script>
+<script src="../assets/deck.js?v=6010020d"></script>
 <script src="../assets/slides.js?v=9df57383"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -818,6 +850,69 @@ html.pv .ctl,html.pv .setp{display:none!important}
     });
   }
 
+  // ---- the results of the day (host: tab Final → "Show the results of the day"): what the hall did since the last Reset.
+  // The numbers come from the hub (TasHub.dayStats: check-ins, polls, and what the screen has counted — reactions,
+  // questions, the game, the networking); the photos are counted from the organizer's folder. A part with nothing in it
+  // is not shown. When the scene comes up the numbers run up from zero; after that they follow live.
+  var finOn = false, finSig = '', finPh = -1, finPhAt = 0;
+  function fnum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
+  function ftime(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function fcount(el, to, fmt, run) {                 // el shows `to`; run: counts up from zero (1.4 s), ending exactly on it
+    fmt = fmt || fnum; clearInterval(el._t); el._to = to;
+    if (!run || !(to > 0)) { el.textContent = fmt(to); return; }
+    var t0 = Date.now(); el.textContent = fmt(0);
+    el._t = setInterval(function () {
+      var k = Math.min(1, (Date.now() - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(k >= 1 ? to : Math.floor(to * e));
+      if (k >= 1) clearInterval(el._t);
+    }, 40);
+  }
+  function finalPhotos() {                            // how many photos the guests have added (at most one look a minute)
+    if (!window.TasPhotos || !TasPhotos.on || Date.now() - finPhAt < 60000) return;
+    finPhAt = Date.now();
+    TasPhotos.list().then(function (a) { finPh = a.length; if (finOn && lastS) finalView(lastS, true); }, function () {});
+  }
+  var lastS = null;
+  function finalView(S, on) {
+    lastS = S;
+    if (!on) { if (finOn) { finOn = false; finSig = ''; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); }); } return; }
+    var first = !finOn; finOn = true;
+    if (first) finPhAt = 0;
+    finalPhotos();
+    var d = TasHub.dayStats(S), top = [], facts = [];
+    top.push({ k: 'g', n: d.guests, t: d.guests === 1 ? 'guest checked in' : 'guests checked in' });
+    if (d.rx > 0) top.push({ k: 'rx', n: d.rx, t: 'reactions' + (d.rxTop ? ' · mostly ' + (EMO[d.rxTop] || d.rxTop.toUpperCase()) : '') });
+    if (d.votes > 0) top.push({ k: 'v', n: d.votes, t: (d.votes === 1 ? 'vote' : 'votes') + ' in ' + d.polls + (d.polls === 1 ? ' poll' : ' polls') });
+    if (d.q > 0) top.push({ k: 'q', n: d.q, t: d.q === 1 ? 'question to the speakers' : 'questions to the speakers', o: 1 });
+    if (d.places) {
+      var pshow = d.places.names.slice(0, 4), pmore = d.places.n - pshow.length;
+      facts.push({ k: 'From', n: d.places.n, t: (d.places.n === 1 ? 'place' : 'countries and cities') + (pshow.length ? ': ' + pshow.join(', ') + (pmore > 0 ? ' and ' + pmore + ' more' : '') : '') });
+    }
+    if (finPh > 0) facts.push({ k: 'Photos of the day', n: finPh, t: finPh === 1 ? 'photo from the hall' : 'photos from the hall' });
+    if (d.gm) facts.push({ k: 'The render game', n: d.gm.ms, fmt: ftime, t: d.gm.np + (d.gm.np === 1 ? ' person' : ' people') + ' rendered TAS3D 2026 together' });
+    if (d.nw && d.nw.m > 0) facts.push({ k: 'Networking', n: d.nw.m, t: (d.nw.m === 1 ? 'pair' : 'pairs') + ' found each other in the hall', o: 1 });
+    var roles = d.roles.filter(function (r) { return r[2] > 0; }).sort(function (a, b) { return b[2] - a[2]; });
+    // built again only when the set of parts changes; the numbers are then set in place
+    var sig = JSON.stringify([top.map(function (x) { return x.k; }), facts.map(function (x) { return x.k; }), roles.map(function (r) { return r[0]; })]);
+    if (sig !== finSig) {
+      finSig = sig; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); });
+      $('fTop').innerHTML = ''; $('fFacts').innerHTML = ''; $('fRoles').innerHTML = '';
+      top.forEach(function (x) { var c = document.createElement('div'); c.className = 'c' + (x.o ? ' o' : ''); c.innerHTML = '<p class="n"></p><p class="t"></p>'; $('fTop').appendChild(c); });
+      facts.forEach(function (x) { var f = document.createElement('div'); f.className = 'f' + (x.o ? ' o' : ''); f.innerHTML = '<p class="k"></p><p class="n"></p><p class="t"></p>'; f.querySelector('.k').textContent = x.k; $('fFacts').appendChild(f); });
+      roles.forEach(function (r) { var e = document.createElement('div'); e.innerHTML = '<span></span><i></i><b></b>'; e.querySelector('span').textContent = r[1]; $('fRoles').appendChild(e); });
+      first = true;                                   // new parts: their numbers run up
+    }
+    $('fRoleBox').hidden = !roles.length; $('fFacts').hidden = !facts.length;
+    $('fBot').classList.toggle('solo', !roles.length || !facts.length);
+    $('fFacts').classList.toggle('one', facts.length === 1);
+    $('fBot').hidden = !roles.length && !facts.length;
+    $('fTop').classList.toggle('long', top.some(function (x) { return x.n >= 100000; }));
+    var tc = $('fTop').children, fc = $('fFacts').children, rc = $('fRoles').children, rmax = roles.length ? roles[0][2] : 0;
+    top.forEach(function (x, i) { var n = tc[i].querySelector('.n'); if (first || n._to !== x.n) fcount(n, x.n, null, first); tc[i].querySelector('.t').textContent = x.t; });
+    facts.forEach(function (x, i) { var n = fc[i].querySelector('.n'); if (first || n._to !== x.n) fcount(n, x.n, x.fmt, first && !x.fmt); fc[i].querySelector('.t').textContent = x.t; });
+    roles.forEach(function (r, i) { rc[i].querySelector('i').style.width = (rmax ? r[2] / rmax * 100 : 0) + '%'; rc[i].querySelector('b').textContent = fnum(r[2]); rc[i].classList.toggle('lead', i === 0); });
+  }
+
   // ---- a poll of the teams: the chips of the teams that chose answer i (pt: {n: names, v: each team's answer})
   function teamColor(k) { return (C.teamColors || [])[k] || '#f05a28'; }
   function teamChips(el, pt, i) {
@@ -935,6 +1030,9 @@ html.pv .ctl,html.pv .setp{display:none!important}
     $('vCheck').hidden = scene !== 'checkin'; $('vPoll').hidden = scene !== 'poll'; $('vPolls').hidden = scene !== 'polls';
     document.documentElement.classList.toggle('sc-polls', scene === 'polls');
     if (scene === 'polls') pollsView(S);
+    $('vFinal').hidden = scene !== 'final';
+    document.documentElement.classList.toggle('sc-final', scene === 'final');
+    finalView(S, scene === 'final');
     $('vShift').hidden = scene !== 'shift';
     document.documentElement.classList.toggle('sc-shift', scene === 'shift');
     if (scene === 'shift') shiftView(S);
@@ -1629,6 +1727,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
     $('ctl').hidden = false; wake(); keepAwake();
     if (DEMO) return demo();
     hub = TasHub(function (S) { render(S, hub.up()); }, { onReact: onReact, screen: true });
+    window.TasScreenHub = hub;                        // tests
     startSlides();
     render(hub.state, 0);
     bcStart();

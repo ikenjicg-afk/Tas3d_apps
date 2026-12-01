@@ -179,6 +179,8 @@
       if (opt.screen && S.quiz.id && S.quiz.st !== 'off') c.subscribe(B + '/qa/' + S.quiz.id + '/+/+', 1);
       if (opt.screen && S.game.id && S.game.st !== 'off') c.subscribe(B + '/gt/' + S.game.id + '/+');
       if (S.now && S.now.k === 'poll') c.subscribe(B + '/v/' + S.now.id + '/+', 1);
+      c.subscribe(B + '/day', 1);
+      if (NW_ON) { c.subscribe(B + '/nc'); c.subscribe(B + '/nw/+', 1); c.subscribe(B + '/nm/+', 1); }
     }
     C.brokers.forEach(function (url) {
       var L = { c: null, wait: 2000, r: -1, t: null };
@@ -278,6 +280,10 @@
       if (t === B + '/x') return onReact(x);
       if (L.got && x) L.got[t] = 1;                     // what this server keeps (see heal)
       if (t === B + '/ph') return onPH(x);
+      if (t === B + '/day') return onDay(x);
+      if (t === B + '/nc') return onNc(x);
+      if (t.indexOf(B + '/nw/') === 0) return onNw(t.slice(B.length + 4), x);
+      if (t.indexOf(B + '/nm/') === 0) return onNm(t.slice(B.length + 4), x);
       if (t === B + '/pick') return onPick(x);
       if (t === B + '/team') return onTeam(x);
       if (t === B + '/who') return onWho(x);
@@ -302,12 +308,12 @@
         var at = +d.at || 0, id = d.id != null ? String(d.id) : String(at);
         L.r = Math.max(L.r, at);
         if (at > S.db.at) {
-          S.db = { seen: {}, round: id, at: at }; S.votes = {}; S.ph = {}; S.qs = {}; S.done = {}; recount(); recountPoll();
+          S.db = { seen: {}, round: id, at: at }; S.votes = {}; S.ph = {}; S.qs = {}; S.done = {}; dayRound(); recount(); recountPoll();
           links.forEach(function (x2) { if (x2.c && x2.c.ok) x2.c.subscribe(B + '/c/+', 1); });   // ask again for the kept answers
         }
       }
     }
-    var SCENES = { blank: 1, logo: 1, qr: 1, checkin: 1, poll: 1, polls: 1, shift: 1, slides: 1, game: 1, quiz: 1, photos: 1 };   // photos: one guest's photo, chosen by the host (cfg.pho)   // polls: every poll of the day at once
+    var SCENES = { blank: 1, logo: 1, qr: 1, checkin: 1, poll: 1, polls: 1, shift: 1, slides: 1, game: 1, quiz: 1, photos: 1, final: 1 };   // final: the results of the day   // photos: one guest's photo, chosen by the host (cfg.pho)   // polls: every poll of the day at once
     // the same reaction can come through both servers (they pass messages to each other): count it once
     var seenRx = {}, seenRxList = [];
     function firstTime(id) {
@@ -357,9 +363,10 @@
         var m = /^([a-z][a-z0-9]*):(\d+)$/.exec(p.trim());
         if (!m || !S.rx.hasOwnProperty(m[1])) return;
         var n = rxAllow(dev, Math.min(+m[2], RXMAX));
-        if (n) { S.rx[m[1]] += n; out.push(m[1] + ':' + n); }
+        if (n) { S.rx[m[1]] += n; out.push(m[1] + ':' + n); if (opt.screen) S.day.rx[m[1]] = (S.day.rx[m[1]] || 0) + n; }
       });
       if (!out.length) return;
+      if (opt.screen) daySave();
       if (opt.onReact) opt.onReact('#' + m0[1] + ',' + out.join(','));
       changed();
     }
@@ -379,6 +386,7 @@
       var d = json(x);
       if (!d || typeof d.q !== 'string' || !d.q.trim()) return;
       S.qs[id] = { q: d.q.slice(0, 280), t: +d.t || Date.now(), g: d.g == null ? '0' : String(d.g), to: typeof d.to === 'string' ? d.to.replace(/\s+/g, ' ').trim().slice(0, 40) : '' };
+      if (opt.screen && S.qs[id].g === S.db.round) dayQuestion(id, S.qs[id].t);
       store(); changed();
     }
     function onNow(x) {
@@ -525,6 +533,7 @@
       if (g.id && g.st !== 'off' && (g.id !== was.id || was.st === 'off')) links.forEach(function (L) { if (L.c && L.c.ok) L.c.subscribe(B + '/gt/' + g.id + '/+'); });
       if (g.st === 'run' && !G.t0) G.t0 = Date.now() + 3000;      // the phones count down 3, 2, 1 first
       if ((g.st === 'done' || g.st === 'bsod') && !G.ms && G.t0) G.ms = Math.max(0, Date.now() - G.t0);
+      if (g.st === 'done' && was.st !== 'done') { var gnp = Object.keys(G.ph).length; if (gnp > 0) dayGame(gnp, G.ms); }
       // a step of the prank: this page's own clock times it (the restart, the blue screen); kept over a reload of the page
       if (PRANK.test(g.st) && G.ps !== g.st) { G.ps = g.st; G.pt = Date.now(); try { localStorage.setItem(GK, JSON.stringify(G)); } catch (e) {} }
       else if (!PRANK.test(g.st)) G.ps = '';
@@ -844,6 +853,269 @@
     function clearVotes() {                          // Reset only: the votes of every poll of the round leave the servers
       Object.keys(S.ph).forEach(function (pid) { Object.keys(S.ph[pid].votes || {}).forEach(function (dev) { pub(B + '/v/' + pid + '/' + dev, '', { retain: true }); }); });
     }
+    // ================= the day in numbers (1.12: the host's tab Final, the screen's "Results of the day") =================
+    // The screen counts what is kept nowhere else — the reactions, how many questions were asked (an answered one leaves the
+    // servers), the last game, the pairs of the networking — keeps it on its computer for this round and tells the others
+    // (the kept message /day, at most every 5 s). Within a round the numbers only grow, so of two counts (two screens, a
+    // screen opened again on another computer) the higher one is taken.
+    var DAYK = KEY + '-day', daySaveT = null, dayPushT = null, dayPushAt = 0, dayLast = '';
+    function dayNew(g) { var rx = {}; C.reactions.forEach(function (r) { rx[r[0]] = 0; }); return { g: g, rx: rx, q: 0, qid: {}, gm: null, nw: null }; }
+    S.day = dayNew(S.db.round);
+    function dayMerge(d, own) {
+      var D = S.day, ch = false, k;
+      if (!d || String(d.g) !== D.g) return false;
+      if (d.rx && typeof d.rx === 'object') for (k in D.rx) { var v = Math.max(0, Math.floor(+d.rx[k] || 0)); if (v > D.rx[k]) { D.rx[k] = v; ch = true; } }
+      var q = Math.max(0, Math.floor(+d.q || 0)); if (q > D.q) { D.q = q; ch = true; }
+      if (own && d.qid && typeof d.qid === 'object') for (k in d.qid) D.qid[k] = 1;
+      if (d.gm && +d.gm.np > 0 && (!D.gm || +d.gm.at > D.gm.at)) { D.gm = { np: d.gm.np | 0, ms: Math.max(0, +d.gm.ms || 0), at: +d.gm.at || 0 }; ch = true; }
+      if (d.nw) {
+        var p = Math.max(0, d.nw.p | 0), m = Math.max(0, d.nw.m | 0);
+        if (!D.nw || p > D.nw.p || m > D.nw.m) { D.nw = { p: Math.max(p, D.nw ? D.nw.p : 0), m: Math.max(m, D.nw ? D.nw.m : 0) }; ch = true; }
+      }
+      return ch;
+    }
+    if (opt.screen) { try { var kd = JSON.parse(localStorage.getItem(DAYK) || 'null'); if (kd) dayMerge(kd, true); } catch (e) {} }
+    function dayFlush() {
+      clearTimeout(daySaveT); daySaveT = null;
+      if (!opt.screen) return;
+      try { localStorage.setItem(DAYK, JSON.stringify(S.day)); } catch (e) {}
+    }
+    // the screen: kept here (soon), told to the others — at most every 5 s; soon: within a second (the pairs of the
+    // networking: another screen that takes over goes on from these counts)
+    function daySave(soon) {
+      if (!opt.screen) return;
+      if (!daySaveT) daySaveT = setTimeout(dayFlush, 1500);
+      var due = Date.now() + (soon ? 1000 : 5000);
+      if (!dayPushT || due < dayPushAt) { clearTimeout(dayPushT); dayPushAt = due; dayPushT = setTimeout(dayPush, due - Date.now()); }
+    }
+    function dayPush() {
+      clearTimeout(dayPushT); dayPushT = null;
+      if (!opt.screen) return;
+      var D = S.day, txt = JSON.stringify({ g: D.g, rx: D.rx, q: D.q, gm: D.gm || undefined, nw: D.nw || undefined });
+      if (txt === dayLast) return;
+      dayLast = txt; pub(B + '/day', txt, { qos: 1, retain: true });
+    }
+    if (opt.screen) window.addEventListener('pagehide', dayFlush);
+    function onDay(x) { if (dayMerge(json(x), false)) { if (opt.screen) daySave(); changed(); } }
+    function dayRound() {                               // a new round (Reset): the day starts from zero
+      S.day = dayNew(S.db.round); dayLast = '';
+      if (opt.screen) { try { localStorage.removeItem(DAYK); } catch (e) {} }
+    }
+    // a question: counted once. After a reload the questions still on the servers come again — those are in the count
+    // already (the ids are kept here); if this computer's memory is lost, only questions asked now add to the number
+    // another screen has told.
+    function dayQuestion(id, t) {
+      var D = S.day; if (D.qid[id]) return;
+      D.qid[id] = 1;
+      if (Math.abs(Date.now() - t) < 120000) D.q++;
+      D.q = Math.max(D.q, Object.keys(D.qid).length);
+      daySave();
+    }
+    function dayGame(np, ms) { S.day.gm = { np: np, ms: ms || 0, at: Date.now() }; daySave(); }
+
+    // ================= networking: the screen makes the pairs by itself =================
+    // (1.12, the organizer: "networking only on the guests' phones, the host checks nothing".) A guest's phone keeps a
+    // message nw/<phone> (first name, what they look for, role) and says "I am here" every 15 s while its page is open.
+    // This screen — of two open screens, the one opened first (/nc) — pairs those who are waiting every 2 s and tells both
+    // phones (nm/<phone>): the pair, its number (the colour follows from the number), the other one's name, role and wish.
+    // Rules: a pair is made of two phones heard from in the last `away` seconds; those who complete each other first, the
+    // others after `hold` seconds with anybody; a phone that does not show the match within `ack` seconds is let go and the
+    // other one waits on (at the front of the line); "Another match" never pairs the same two again; "We met" counts the pair.
+    // Nothing of this is kept on this computer but the counts and who has met whom: after a reload (or when another screen
+    // takes over) the guests and the pairs are read back from the kept messages.
+    var NWC = C.network || {}, NW_ON = !!NWC.on && !!opt.screen;
+    var NW = null, NWK = KEY + '-net', nwSn = rid() + rid(), nwT0 = Date.now(), nwPeers = {}, nwLeadWas = false, nwReadyAt = 0, nwStatAt = 0, nwStatLast = '', nwSaveT = null;
+    var NW_HOLD = (+NWC.hold || 12) * 1000, NW_ACK = (+NWC.ack || 20) * 1000, NW_AWAY = (+NWC.away || 25) * 1000, NW_OLD = (+NWC.old || 20) * 60000;
+    var WANT = {}; (NWC.wants || []).forEach(function (w) { WANT[w[0]] = 1; });
+    function nwKey(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+    function nwInit() {                                 // this screen starts making the pairs: read what the servers keep
+      NW = { g: S.db.round, u: {}, pr: {}, nm: {}, built: false, made: 0, met: 0, hist: {} };
+      try { var k = JSON.parse(localStorage.getItem(NWK) || 'null'); if (k && k.g === NW.g) { NW.made = k.made | 0; NW.met = k.met | 0; if (k.hist && typeof k.hist === 'object') NW.hist = k.hist; } } catch (e) {}
+      if (S.day.nw) { NW.made = Math.max(NW.made, S.day.nw.p); NW.met = Math.max(NW.met, S.day.nw.m); }
+      nwReadyAt = Date.now() + 9000;                    // two "I make the pairs" signs of another screen fit into this
+      links.forEach(function (L) { if (L.c && L.c.ok) { L.c.subscribe(B + '/nw/+', 1); L.c.subscribe(B + '/nm/+', 1); } });
+    }
+    function nwKeep() {
+      if (!nwSaveT) nwSaveT = setTimeout(function () { nwSaveT = null; if (NW) { try { localStorage.setItem(NWK, JSON.stringify({ g: NW.g, made: NW.made, met: NW.met, hist: NW.hist })); } catch (e) {} } }, 1500);
+      if (NW && (!S.day.nw || S.day.nw.p !== NW.made || S.day.nw.m !== NW.met)) { S.day.nw = { p: NW.made, m: NW.met }; daySave(true); }
+    }
+    function nwBeat() { if (NW_ON) pub(B + '/nc', JSON.stringify({ sn: nwSn, t0: nwT0 }), {}); }
+    function onNc(x) { var d = json(x); if (d && typeof d.sn === 'string' && d.sn !== nwSn && d.sn.length < 40) nwPeers[d.sn] = { t0: +d.t0 || 0, at: Date.now() }; }
+    function nwLead() {                                 // of the screens open now, the one opened first makes the pairs
+      var now = Date.now();
+      for (var sn in nwPeers) {
+        var p = nwPeers[sn];
+        if (now - p.at > 13000) { delete nwPeers[sn]; continue; }
+        if (p.t0 < nwT0 || (p.t0 === nwT0 && sn < nwSn)) return false;
+      }
+      return true;
+    }
+    function nwTell(dev, o) {
+      o.g = NW.g; o.at = Date.now();
+      pub(B + '/nm/' + dev, JSON.stringify(o), { qos: 1, retain: true });
+    }
+    function nwCard(u) { return u ? { n: u.n, r: u.r, w: u.w } : { n: '', r: 'other', w: 'talk' }; }
+    function onNw(dev, x) {
+      if (!NW_ON || !NW || !nwLeadWas || !/^[a-z0-9]{12,40}$/.test(dev)) return;
+      var now = Date.now(), u = NW.u[dev];
+      if (!x) { if (u) nwLeave(dev); return; }
+      var d = json(x);
+      if (!d || typeof d.t !== 'number' || (d.g == null ? '0' : String(d.g)) !== NW.g) return;
+      var name = cleanTx(d.n).slice(0, 20), w = WANT[d.w] ? d.w : '';
+      if (!name || !w) return;
+      if (u && d.t < u.t) return;                      // an older copy (it came through the other server)
+      // "I am here": a message newer than the last one. The first one after this screen began may be an old kept one —
+      // it counts only if it was written a moment ago (a phone whose clock is wrong counts from its next sign, 15 s later)
+      var fresh = u ? d.t > u.t : Math.abs(now - d.t) < 45000;
+      if (!u && Object.keys(NW.u).length >= 2000) return;   // far more than a hall: somebody's script, not guests
+      if (!u) u = NW.u[dev] = { n: name, w: w, r: ROLE[d.r] ? d.r : 'other', t: d.t, seen: fresh ? now : 0, st: d.i ? 'idle' : 'wait', p: '', since: now, lm: '' };
+      else if (fresh) { u.n = name; u.w = w; if (ROLE[d.r]) u.r = d.r; u.t = d.t; u.seen = now; }
+      if (!NW.built) return;                           // still reading what the servers keep: the pairs are not known yet
+      var pr = u.p ? NW.pr[u.p] : null;
+      if (pr) {
+        if (d.a === u.p) {
+          if (pr.a === dev) pr.ackA = true; else pr.ackB = true;
+          // both phones show the match: said in the kept messages too (ok), so a screen that begins later (a reload, another
+          // computer) knows this pair is real even while both phones are in their owners' pockets
+          if (pr.ackA && pr.ackB && !pr.ok) {
+            pr.ok = true;
+            var ca = nwCard(NW.u[pr.a]), cb = nwCard(NW.u[pr.b]);
+            nwTell(pr.a, { p: u.p, k: pr.k, st: 'on', ok: 1, n: cb.n, r: cb.r, w: cb.w });
+            nwTell(pr.b, { p: u.p, k: pr.k, st: 'on', ok: 1, n: ca.n, r: ca.r, w: ca.w });
+          }
+        }
+        if (d.m === u.p) nwMet(u.p);
+        else if (d.x === u.p) nwSplit(u.p, 'skip', dev, []);
+      } else if (fresh) {
+        if (d.i) u.st = 'idle';
+        // looking again after a pair that met: only a phone that knows it met (not a sign sent a moment before)
+        else if (u.st === 'idle' && (!u.lm || d.m === u.lm)) { u.st = 'wait'; u.since = now; }
+      }
+    }
+    function onNm(dev, x) {                             // only while reading back what the servers keep (after that: our own echo)
+      if (!NW_ON || !NW || !nwLeadWas || NW.built || !NW.nm) return;
+      if (!x) { delete NW.nm[dev]; return; }
+      var d = json(x); if (!d || String(d.g) !== NW.g) return;
+      var old = NW.nm[dev];
+      if (!old || (+d.at || 0) >= (+old.at || 0)) NW.nm[dev] = d;
+    }
+    function nwBuild() {                                // the pairs that were on when this screen began
+      var by = {}, now = Date.now(), dev, id;
+      for (dev in NW.nm) { var d = NW.nm[dev]; if (d.st === 'on' && typeof d.p === 'string' && d.p) (by[d.p] = by[d.p] || []).push(dev); }
+      for (id in by) {
+        var two = by[id];
+        if (two.length === 2 && NW.u[two[0]] && NW.u[two[1]] && !NW.u[two[0]].p && !NW.u[two[1]].p) {
+          var wasOk = !!(NW.nm[two[0]].ok && NW.nm[two[1]].ok);     // both phones had shown it: it stays, as before
+          NW.pr[id] = { a: two[0], b: two[1], k: Math.max(1, NW.nm[two[0]].k | 0), at: now, ackA: wasOk, ackB: wasOk, ok: wasOk };
+          NW.u[two[0]].st = NW.u[two[1]].st = 'pair'; NW.u[two[0]].p = NW.u[two[1]].p = id;
+        } else two.forEach(function (x) { nwTell(x, { p: id, k: NW.nm[x].k | 0, st: 'off', y: 'gone' }); });
+      }
+      NW.nm = null; NW.built = true;
+    }
+    function nwMet(id) {
+      var p = NW.pr[id]; if (!p) return;
+      delete NW.pr[id]; NW.met++; NW.hist[nwKey(p.a, p.b)] = 1;
+      [[p.a, p.b], [p.b, p.a]].forEach(function (x) {
+        var u = NW.u[x[0]], c = nwCard(NW.u[x[1]]);
+        if (u) { u.st = 'idle'; u.p = ''; u.lm = id; }
+        nwTell(x[0], { p: id, k: p.k, st: 'met', n: c.n, r: c.r, w: c.w });
+      });
+      nwKeep();
+    }
+    // a pair is let go. why: 'skip' (one of them asked for another match: `by`), 'gone' (somebody is not there: `gone`),
+    // 'old' (nobody closed it for a long time). Who is still there waits on, with the place in the line they had.
+    function nwSplit(id, why, by, gone) {
+      var p = NW.pr[id]; if (!p) return;
+      delete NW.pr[id];
+      if (why === 'skip') NW.hist[nwKey(p.a, p.b)] = 1;
+      [p.a, p.b].forEach(function (dev) {
+        var u = NW.u[dev]; if (!u) return;
+        u.p = ''; u.st = why === 'old' ? 'idle' : 'wait';
+        if (dev === by || gone.indexOf(dev) >= 0) u.since = Date.now();
+        if (gone.indexOf(dev) >= 0) u.seen = 0;          // not there: matched again only after a new sign from that phone
+        if (why === 'old') u.lm = '';
+        nwTell(dev, { p: id, k: p.k, st: 'off', y: dev === by ? 'you' : why });
+      });
+      nwKeep();
+    }
+    function nwLeave(dev) {
+      var u = NW.u[dev]; if (!u) return;
+      if (u.p && NW.pr[u.p]) nwSplit(u.p, 'gone', '', [dev]);
+      delete NW.u[dev];
+      pub(B + '/nm/' + dev, '', { qos: 1, retain: true });
+    }
+    // how well two guests go together: those who complete each other first
+    function nwScore(a, b) {
+      var s = 0, w = a.w + '+' + b.w;
+      if (w === 'work+staff' || w === 'staff+work') s += 4;
+      if ((a.w === 'clients' && /^(arch|dev)$/.test(b.r)) || (b.w === 'clients' && /^(arch|dev)$/.test(a.r))) s += 3;
+      if (a.w === 'partners' && b.w === 'partners') s += 3;
+      if (a.w === 'talk' && b.w === 'talk') s += 2;
+      else if (a.w === 'talk' || b.w === 'talk') s += 1;
+      if (a.r !== b.r) s += 1;
+      return s;
+    }
+    function nwNumber() {                               // the lowest number no pair has now
+      var used = {}, id, k = 1;
+      for (id in NW.pr) used[NW.pr[id].k] = 1;
+      while (used[k]) k++;
+      return k;
+    }
+    function nwPair(a, b) {
+      var id = 'n' + rid(), k = nwNumber(), A = NW.u[a], Bu = NW.u[b];
+      NW.pr[id] = { a: a, b: b, k: k, at: Date.now(), ackA: false, ackB: false };
+      A.st = Bu.st = 'pair'; A.p = Bu.p = id; NW.made++;
+      nwTell(a, { p: id, k: k, st: 'on', n: Bu.n, r: Bu.r, w: Bu.w });
+      nwTell(b, { p: id, k: k, st: 'on', n: A.n, r: A.r, w: A.w });
+    }
+    // to the phones that take part: how many are in now. Every phone in the tab gets it, so: only when the number has
+    // changed, and at most every 8 s.
+    function nwStat() {
+      if (!NW || !NW.built) return;
+      var t = Date.now(), j = 0, dev;
+      if (t - nwStatAt < 8000) return;
+      for (dev in NW.u) { var u = NW.u[dev]; if (u.st === 'pair' || (u.st === 'wait' && t - u.seen <= NW_AWAY)) j++; }
+      var txt = JSON.stringify({ g: NW.g, j: j });
+      if (txt === nwStatLast) return;
+      nwStatLast = txt; nwStatAt = t;
+      pub(B + '/ns', txt, { qos: 1, retain: true });
+    }
+    function nwTick() {
+      if (!NW_ON) return;
+      var now = Date.now(), lead = nwLead(), id, dev;
+      if (lead && (!nwLeadWas || !NW || NW.g !== S.db.round)) { nwLeadWas = true; nwInit(); return; }
+      nwLeadWas = lead;
+      if (!lead || now < nwReadyAt) return;
+      if (!NW.built) nwBuild();
+      // ---- the pairs: both phones must show the match in time; a pair nobody closed for a long time is let go
+      for (id in NW.pr) {
+        var p = NW.pr[id], A = NW.u[p.a], Bu = NW.u[p.b];
+        if (!A || !Bu) { nwSplit(id, 'gone', '', [A ? p.b : p.a]); continue; }
+        if (!(p.ackA && p.ackB)) {
+          if (now - p.at > NW_ACK) nwSplit(id, 'gone', '', [p.ackA ? '' : p.a, p.ackB ? '' : p.b]);
+        } else if (now - p.at > NW_OLD) nwSplit(id, 'old', '', []);
+      }
+      // ---- new pairs: who waits longest chooses first
+      var pool = [];
+      for (dev in NW.u) { var u = NW.u[dev]; if (u.st === 'wait' && !u.p && now - u.seen <= NW_AWAY) pool.push(dev); }
+      pool.sort(function (x, y) { return NW.u[x].since - NW.u[y].since || (x < y ? -1 : 1); });
+      if (pool.length > 800) pool.length = 800;         // (the choice below looks at every two of them)
+      var taken = {}, made = false;
+      for (var i = 0; i < pool.length; i++) {
+        var a = pool[i]; if (taken[a]) continue;
+        var best = '', bs = -1, ua = NW.u[a];
+        for (var j = 0; j < pool.length; j++) {
+          var b = pool[j]; if (b === a || taken[b] || NW.hist[nwKey(a, b)]) continue;
+          var sc = nwScore(ua, NW.u[b]); if (sc > bs) { bs = sc; best = b; }
+        }
+        if (!best) continue;
+        if (bs >= 3 || now - ua.since >= NW_HOLD || now - NW.u[best].since >= NW_HOLD) { taken[a] = taken[best] = 1; nwPair(a, best); made = true; }
+      }
+      if (made) nwKeep();
+      nwStat();
+    }
+    if (NW_ON) { setInterval(nwTick, 2000); setInterval(nwBeat, 4000); setTimeout(nwBeat, 600); }
+
     var api = {
       state: S,
       up: up,
@@ -860,12 +1132,13 @@
         ids.forEach(function (id) { pub(B + '/c/' + id, '', { retain: true }); });
         S.db = { seen: {}, round: rid(), at: Date.now() };
         S.qs = {}; S.done = {}; S.votes = {}; S.ph = {};
+        dayRound(); pub(B + '/day', '', { qos: 1, retain: true }); pub(B + '/ns', '', { qos: 1, retain: true });   // the day in numbers, the networking
         pub(B + '/ph', JSON.stringify({ g: S.db.round, polls: [] }), { qos: 1, retain: true });
         links.forEach(function (L) { if (L.c && L.c.ok) pushRound(L); });
         pub(B + '/show', '', { qos: 1, retain: true }); S.show = '';
         setNow({ k: 'none' });
         var cf = {};
-        if (S.cfg.scene === 'poll' || S.cfg.scene === 'game') cf.scene = 'checkin';
+        if (S.cfg.scene === 'poll' || S.cfg.scene === 'game' || S.cfg.scene === 'final') cf.scene = 'checkin';
         if (S.cfg.live) cf.live = '';                  // nobody presents: the next speaker is started again
         if (cf.scene || cf.live === '') api.setCfg(cf);
         if (S.game.st !== 'off') api.setGame({ st: 'off' });
@@ -1050,6 +1323,15 @@
         var cur = S.now && S.now.k === 'poll' ? S.now.id : '';
         return Object.keys(S.ph).filter(function (k) { return k !== cur; }).map(function (k) { return S.ph[k]; }).sort(function (a, b) { return b.at - a.at; });
       },
+      // the day in numbers: the host's tab Final and the screen's "Results of the day"
+      dayStats: function () { return window.TasHub.dayStats(S); },
+      // the networking as this screen sees it (tests)
+      net: function () {
+        if (!NW) return null;
+        var u = {}, now = Date.now();
+        Object.keys(NW.u).forEach(function (d) { var x = NW.u[d]; u[d] = { n: x.n, w: x.w, r: x.r, st: x.st, p: x.p, here: now - x.seen <= NW_AWAY }; });
+        return { lead: nwLeadWas, built: NW.built, g: NW.g, u: u, pairs: Object.keys(NW.pr).map(function (id) { var p = NW.pr[id]; return { id: id, a: p.a, b: p.b, k: p.k, ack: !!(p.ackA && p.ackB) }; }), made: NW.made, met: NW.met };
+      },
       questions: function () {                         // current round, newest first
         return Object.keys(S.qs).filter(function (id) { return !S.done[id] && S.qs[id].g === S.db.round; })
           .sort(function (a, b) { return S.qs[b].t - S.qs[a].t; }).map(function (id) { return { id: id, q: S.qs[id].q, t: S.qs[id].t, to: S.qs[id].to || '' }; });
@@ -1059,6 +1341,28 @@
     // the screen page says "I am on" every 8 s, so the host panel can show whether the screen is running
     if (opt.screen) { var beat = function () { pub(B + '/scr', window.TAS3D_BUILD || '1', {}); }; setInterval(beat, 8000); setTimeout(beat, 1500); }
     return api;
+  };
+
+  // ---------- the day in numbers, from a hub's state (also the copy of the screen inside the host panel, which has no hub) ----------
+  window.TasHub.dayStats = function (S) {
+    var D = S.day || { rx: {}, q: 0 }, rx = 0, top = '', tn = 0, k;
+    for (k in D.rx) { rx += D.rx[k]; if (D.rx[k] > tn) { tn = D.rx[k]; top = k; } }
+    var votes = 0, places = null, polls = Object.keys(S.ph || {}).map(function (id) { return S.ph[id]; }).filter(function (p) { return p.total > 0; });
+    polls.forEach(function (p) {
+      votes += p.total;
+      // where the guests are from: the poll with a typed answer ("Откуда вы?" → "Другое"). The answers of the list that
+      // got votes are named (in English if the poll has it); what the guests typed is only counted — their own words go
+      // on the screen only where the host has allowed it.
+      if (p.x >= 0) {
+        var names = [], typed = (p.tx || []).length;
+        p.o.forEach(function (o, i) { if (i !== p.x && p.n[i] > 0) names.push(p.oe && p.oe[i] ? p.oe[i] : o); });
+        if (names.length + typed > 0) places = { n: names.length + typed, names: names, typed: typed };
+      }
+    });
+    var round = S.db ? S.db.round : '', q = Math.max(D.q || 0, Object.keys(S.qs || {}).filter(function (id) { return S.qs[id].g === round; }).length);
+    return { guests: S.total || 0, roles: C.roles.map(function (r) { return [r[0], r[1], (S.counts || {})[r[0]] || 0]; }),
+      rx: rx, rxTop: top, polls: polls.length, votes: votes, q: q, places: places,
+      gm: D.gm && D.gm.np > 0 ? { np: D.gm.np, ms: D.gm.ms } : null, nw: D.nw && D.nw.p > 0 ? { p: D.nw.p, m: D.nw.m } : null };
   };
 
 })();

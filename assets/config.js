@@ -23,6 +23,11 @@
 //   bsod = the blue screen, the results come by themselves after `prank.results` seconds.
 //   <base>/gt/<game>/<phone> = "role:taps so far" (every second while tapping); <base>/gs = the score (kept, from the screen).
 // <base>/ph = the polls of this round with their results (kept until Reset).
+// <base>/day = the day in numbers from the screen (kept; {g, rx: {reaction: n}, q: questions asked, gm: the last game, nw: pairs}).
+// Networking: <base>/nw/<phone> = a guest who takes part (kept; {n: first name, w: what they look for, r, t, g, i: 1 = not
+//   looking now, a / m / x: the pair this phone has shown / met / left}; empty = left);
+//   <base>/nm/<phone> = that guest's match from the screen (kept; {g, p: pair, k: number, st: on | met | off, y: why, n, r, w: the other one});
+//   <base>/ns = how many take part (kept); <base>/nc = "this screen makes the pairs" (of two screens the one opened first does).
 // <base>/an = the host's announcement to the guests' phones (kept; {id, i: id of the programme item, at, w}; id '' = taken off).
 //   The texts are not in the message: a phone shows the item of its own config.js, so nobody can put words of their own on the phones.
 window.TAS3D_CHECKIN = {
@@ -98,6 +103,17 @@ window.TAS3D_CHECKIN = {
     ['In sketches, what should you prioritize? (Choose 2 answers)', ['Modeling', 'Lighting', 'High-res render', 'Exploration'], { m: 2, by: 'Wellington Franzão' }]
   ],
 
+  // networking (1.12: the guests' tab "Meet"; nothing in the host panel and nothing on the big screen — the organizer:
+  // "only on the guests' phones, the host checks nothing"). A guest gives a first name and what they look for; the screen
+  // page pairs the guests by itself, all day: first those who complete each other (work ↔ employees, clients ↔ architects
+  // and developers, partners ↔ partners), then different roles, then anybody. Both phones show the same colour and number.
+  // on: false = no tab. hold: seconds a guest waits for a good match before anybody will do; ack: seconds both phones have
+  // to show the match (a phone that sleeps does not keep anybody waiting); away: seconds without a sign from a phone after
+  // which it is not matched; old: minutes after which a pair nobody closed is let go.
+  // wants: [key, Russian, English] — the keys are used in the matching (hub.js), do not rename them.
+  network: { on: true, hold: 12, ack: 20, away: 25, old: 20,
+    colors: [['Orange', '#f05a28'], ['Blue', '#2f7cf6'], ['Green', '#1fb57a'], ['Purple', '#a35cf0'], ['Yellow', '#e8b020'], ['Pink', '#e8488a']],
+    wants: [['clients', 'Клиентов', 'Clients'], ['work', 'Работу', 'Work'], ['staff', 'Сотрудников', 'Employees'], ['partners', 'Партнёров', 'Partners'], ['talk', 'Просто пообщаться', 'Just to talk']] },
   // the talk timer (host: under Start; the speaker's page: the same row): after `glow` minutes of a running talk the row
   // glows softly in orange (a slow pulse, nothing jumps) — on the speaker's phone and in the host panel. 0 = never.
   timer: { glow: 30 },

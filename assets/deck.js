@@ -399,6 +399,33 @@
     '.dk-files .ab .dk-b.o{background:var(--orange);color:#fff}' +
     '.dk-au{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px;padding:8px 8px 8px 12px;border:1px solid var(--orange);background:#1a120f;font-size:14px;line-height:1.35}' +
     '.dk-au[hidden]{display:none}.dk-au span{overflow-wrap:anywhere}' +
+    // ---- the speakers' page on a tablet (iPad 11": 1194 x 834 across, 834 x 1194 upright): the slide big in the middle,
+    // the slide before at the left, the next one, the timer and the state at the right, the files under the arrows
+    '.dk-pr{display:none}' +
+    '@media (min-width:1000px) and (min-aspect-ratio:1/1){' +
+      '.dk-spk{display:grid;grid-template-columns:170px minmax(0,1fr) 230px;column-gap:20px;align-items:start;grid-template-rows:auto auto 1fr auto auto auto auto auto;grid-template-areas:' +
+        '"back pv tm" "name pv nx" "pr pv nx" ". ar on" ". vc on" ". fh sh" ". files au" ". files nt"}' +
+      '.dk-spk .dk-pv{margin-top:0}' +
+    '}' +
+    '@media (min-width:700px) and (max-aspect-ratio:1/1){' +
+      '.dk-spk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px;align-items:start;grid-template-areas:' +
+        '"back back tm" "name name tm" "pv pv pv" "ar ar ar" "vc vc vc" "pr nx on" "pr nx sh" "au au au" "nt nt nt" "fh fh fh" "files files files"}' +
+    '}' +
+    '@media (min-width:700px) and (max-aspect-ratio:1/1),(min-width:1000px) and (min-aspect-ratio:1/1){' +
+      '.dk-spk .dk-back{grid-area:back;margin-top:0;padding:6px 0;min-height:44px;text-align:left;line-height:1.3}.dk-spk .dk-name{grid-area:name;margin-top:4px;font-size:26px;line-height:1.1;letter-spacing:0;font-weight:700}' +
+      '.dk-spk .dk-tm{grid-area:tm;margin-top:0;justify-content:center}.dk-spk .dk-pv{grid-area:pv}.dk-spk .dk-pos{display:none}' +
+      '.dk-spk .dk-ar{grid-area:ar;margin-top:12px;gap:56px}.dk-spk .dk-ar button{min-height:72px}' +
+      '.dk-spk .dk-vc{grid-area:vc;margin-top:8px}.dk-spk .dk-vc .dk-b{min-height:44px}.dk-spk .dk-on{grid-area:on;margin-top:12px}.dk-spk .dk-show{grid-area:sh;margin-top:10px}' +
+      '.dk-spk .dk-note{grid-area:nt}.dk-spk .dk-au{grid-area:au}.dk-spk .dk-fh{grid-area:fh;margin-top:18px}.dk-spk .dk-files{grid-area:files}' +
+      '.dk-spk .dk-nx{grid-area:nx;margin-top:12px;grid-template-columns:minmax(0,1fr);gap:6px}' +
+      '.dk-spk .dk-pr{grid-area:pr;display:grid;gap:6px;margin-top:12px}' +
+      '.dk-spk .dk-pr .th{aspect-ratio:16/9;background:#000 center/contain no-repeat;border:1px solid #262625}' +
+      '.dk-spk .dk-pr p{font-size:14px;color:var(--mute)}.dk-spk .dk-pr p b{display:block;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;margin-bottom:3px}' +
+      '.dk-spk .dk-pr[hidden]{display:none}' +
+      '.dk-spk .dk-files li.au{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding-top:6px;padding-bottom:6px}' +
+      '.dk-spk .dk-files .ab{margin:0}' +
+      '.dk-spk .dk-files button{padding:11px 0}' +
+    '}' +
     '.dk-files li.cur .n{color:var(--orange)}';
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -454,7 +481,7 @@
     add(list, 'p', 'dk-h', 'lh', host ? 'Folders' : 'Choose your folder');
     add(list, 'div', 'dk-items', 'items');
     add(list, 'p', 'dk-empty', 'empty');
-    var deck = add(wrap, 'div', '', 'deck');
+    var deck = add(wrap, 'div', host ? '' : 'dk-spk', 'deck');
     var back = add(deck, 'button', 'dk-back', 'back', host ? '← All folders' : '← Not your folder? Choose another');
     back.type = 'button';
     add(deck, 'h2', 'dk-name', 'name');
@@ -481,6 +508,8 @@
     var aub = add(deck, 'div', 'dk-au', 'au'); add(aub, 'span', '', 'auT');
     var auStop = add(aub, 'button', 'dk-b sm', 'auStop', 'Stop the sound'); auStop.type = 'button'; aub.hidden = true;
     var nx = add(deck, 'div', 'dk-nx', 'nx'); add(nx, 'span', 'th', 'nxt'); var nxp = add(nx, 'p', '', 'nxp');
+    // the slide before (a tablet only, speakers' page): its picture is the one seen a moment ago, kept here
+    var pr = add(deck, 'div', 'dk-pr', 'pr'); add(pr, 'span', 'th', 'prt'); var prp = add(pr, 'p', '', 'prp');
     add(deck, 'p', 'dk-fh', '', 'Files in this folder');
     add(deck, 'ol', 'dk-files', 'files');
 
@@ -719,6 +748,13 @@
       nxp.innerHTML = '';
       nxp.appendChild(el('b', '', 'Next'));
       nxp.appendChild(document.createTextNode(i + 1 >= total ? 'This is the last slide.' : nxi ? what(nxi) : ''));
+      // ---- previous (shown on tablets only; the picture is kept from when that slide was the current or the next one)
+      R.pr.hidden = !d || !total;
+      var psrc = i > 0 ? cl.pic(open, total, i - 1) : '';
+      R.prt.style.backgroundImage = psrc ? 'url("' + psrc + '")' : '';
+      prp.innerHTML = '';
+      prp.appendChild(el('b', '', 'Previous'));
+      prp.appendChild(document.createTextNode(i <= 0 ? 'This is the first slide.' : 'Slide ' + i));
       // ---- files
       // where each other presentation was left (from the screen): it opens there again
       var cf = it ? it.f : -1;
