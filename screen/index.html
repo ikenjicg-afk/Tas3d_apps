@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'f639677c85';</script>
+<script>window.TAS3D_BUILD = '8207bab15a';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -671,8 +671,8 @@ html.pv .ctl,html.pv .setp{display:none!important}
 </script>
 <script src="../assets/config.js?v=445a8065"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=8151da6d"></script>
-<script src="../assets/deck.js?v=6010020d"></script>
+<script src="../assets/hub.js?v=44c4d180"></script>
+<script src="../assets/deck.js?v=4ebcdf96"></script>
 <script src="../assets/slides.js?v=9df57383"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -857,14 +857,18 @@ html.pv .ctl,html.pv .setp{display:none!important}
   var finOn = false, finSig = '', finPh = -1, finPhAt = 0;
   function fnum(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); }
   function ftime(ms) { var s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
-  function fcount(el, to, fmt, run) {                 // el shows `to`; run: counts up from zero (1.4 s), ending exactly on it
-    fmt = fmt || fnum; clearInterval(el._t); el._to = to;
+  // el shows `to`; run: counts up from zero (1.4 s), ending exactly on it. A new number while it still counts up (a reaction
+  // comes in meanwhile) does not cut the run short: it only moves where it ends.
+  function fcount(el, to, fmt, run) {
+    fmt = fmt || fnum; el._to = to;
+    if (!run && el._t) return;
+    clearInterval(el._t); el._t = 0;
     if (!run || !(to > 0)) { el.textContent = fmt(to); return; }
     var t0 = Date.now(); el.textContent = fmt(0);
     el._t = setInterval(function () {
       var k = Math.min(1, (Date.now() - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = fmt(k >= 1 ? to : Math.floor(to * e));
-      if (k >= 1) clearInterval(el._t);
+      el.textContent = fmt(k >= 1 ? el._to : Math.floor(el._to * e));
+      if (k >= 1) { clearInterval(el._t); el._t = 0; }
     }, 40);
   }
   function finalPhotos() {                            // how many photos the guests have added (at most one look a minute)
@@ -875,7 +879,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
   var lastS = null;
   function finalView(S, on) {
     lastS = S;
-    if (!on) { if (finOn) { finOn = false; finSig = ''; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); }); } return; }
+    if (!on) { if (finOn) { finOn = false; finSig = ''; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); e._t = 0; }); } return; }
     var first = !finOn; finOn = true;
     if (first) finPhAt = 0;
     finalPhotos();
@@ -895,7 +899,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
     // built again only when the set of parts changes; the numbers are then set in place
     var sig = JSON.stringify([top.map(function (x) { return x.k; }), facts.map(function (x) { return x.k; }), roles.map(function (r) { return r[0]; })]);
     if (sig !== finSig) {
-      finSig = sig; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); });
+      finSig = sig; document.querySelectorAll('#vFinal .n').forEach(function (e) { clearInterval(e._t); e._t = 0; });
       $('fTop').innerHTML = ''; $('fFacts').innerHTML = ''; $('fRoles').innerHTML = '';
       top.forEach(function (x) { var c = document.createElement('div'); c.className = 'c' + (x.o ? ' o' : ''); c.innerHTML = '<p class="n"></p><p class="t"></p>'; $('fTop').appendChild(c); });
       facts.forEach(function (x) { var f = document.createElement('div'); f.className = 'f' + (x.o ? ' o' : ''); f.innerHTML = '<p class="k"></p><p class="n"></p><p class="t"></p>'; f.querySelector('.k').textContent = x.k; $('fFacts').appendChild(f); });

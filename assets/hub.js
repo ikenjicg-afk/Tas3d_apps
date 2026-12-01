@@ -826,7 +826,7 @@
     function otherSends() { return !opt.screen && S.screenSeen && Date.now() - S.screenSeen < 20000; }
     function pushStats() { statT = null; if (otherSends()) return; pub(B + '/s', JSON.stringify({ n: S.total, g: S.db.round, t: Date.now() }), { retain: true }); }
     function phText() { return JSON.stringify({ g: S.db.round, polls: Object.keys(S.ph).map(function (k) { var p = S.ph[k]; return { id: p.id, q: p.q, o: p.o, n: p.n, total: p.total, at: p.at, re: p.re || undefined, au: p.au && p.au !== 'all' ? p.au : undefined, tn: p.tv ? p.tn : undefined, tv: p.tv || undefined,
-      m: p.m > 1 ? p.m : undefined, x: p.x >= 0 ? p.x : undefined, tx: p.tx && p.tx.length ? p.tx.slice(0, 20) : undefined, qe: p.qe || undefined, oe: p.oe || undefined }; }) }); }
+      m: p.m > 1 ? p.m : undefined, x: p.x >= 0 ? p.x : undefined, tx: p.tx && p.tx.length ? p.tx.slice(0, 40) : undefined, qe: p.qe || undefined, oe: p.oe || undefined }; }) }); }
     function pushPH() { phT = null; if (Object.keys(S.ph).length) pub(B + '/ph', phText(), { qos: 1, retain: true }); }
     function pushPR() {
       prT = null;
@@ -970,6 +970,7 @@
       if (!u && Object.keys(NW.u).length >= 2000) return;   // far more than a hall: somebody's script, not guests
       if (!u) u = NW.u[dev] = { n: name, w: w, r: ROLE[d.r] ? d.r : 'other', t: d.t, seen: fresh ? now : 0, st: d.i ? 'idle' : 'wait', p: '', since: now, lm: '' };
       else if (fresh) { u.n = name; u.w = w; if (ROLE[d.r]) u.r = d.r; u.t = d.t; u.seen = now; }
+      u.ad = u.r === 'arch' || u.r === 'dev';
       if (!NW.built) return;                           // still reading what the servers keep: the pairs are not known yet
       var pr = u.p ? NW.pr[u.p] : null;
       if (pr) {
@@ -1044,15 +1045,15 @@
       delete NW.u[dev];
       pub(B + '/nm/' + dev, '', { qos: 1, retain: true });
     }
-    // how well two guests go together: those who complete each other first
+    // how well two guests go together: those who complete each other first (at most NW_BEST). Called for every two
+    // guests who wait, every 2 s: plain comparisons only (u.ad: the role is architect or developer, set with the role)
+    var NW_BEST = 5;
     function nwScore(a, b) {
-      var s = 0, w = a.w + '+' + b.w;
-      if (w === 'work+staff' || w === 'staff+work') s += 4;
-      if ((a.w === 'clients' && /^(arch|dev)$/.test(b.r)) || (b.w === 'clients' && /^(arch|dev)$/.test(a.r))) s += 3;
-      if (a.w === 'partners' && b.w === 'partners') s += 3;
-      if (a.w === 'talk' && b.w === 'talk') s += 2;
-      else if (a.w === 'talk' || b.w === 'talk') s += 1;
-      if (a.r !== b.r) s += 1;
+      var s = a.r !== b.r ? 1 : 0, aw = a.w, bw = b.w;
+      if ((aw === 'work' && bw === 'staff') || (aw === 'staff' && bw === 'work')) s += 4;
+      if ((aw === 'clients' && b.ad) || (bw === 'clients' && a.ad)) s += 3;
+      if (aw === 'partners' && bw === 'partners') s += 3;
+      if (aw === 'talk') s += bw === 'talk' ? 2 : 1; else if (bw === 'talk') s += 1;
       return s;
     }
     function nwNumber() {                               // the lowest number no pair has now
@@ -1105,8 +1106,9 @@
         var a = pool[i]; if (taken[a]) continue;
         var best = '', bs = -1, ua = NW.u[a];
         for (var j = 0; j < pool.length; j++) {
-          var b = pool[j]; if (b === a || taken[b] || NW.hist[nwKey(a, b)]) continue;
-          var sc = nwScore(ua, NW.u[b]); if (sc > bs) { bs = sc; best = b; }
+          var b = pool[j]; if (b === a || taken[b]) continue;
+          var sc = nwScore(ua, NW.u[b]);
+          if (sc > bs && !NW.hist[nwKey(a, b)]) { bs = sc; best = b; if (bs >= NW_BEST) break; }   // no better one can come
         }
         if (!best) continue;
         if (bs >= 3 || now - ua.since >= NW_HOLD || now - NW.u[best].since >= NW_HOLD) { taken[a] = taken[best] = 1; nwPair(a, best); made = true; }
@@ -1354,8 +1356,14 @@
       // got votes are named (in English if the poll has it); what the guests typed is only counted — their own words go
       // on the screen only where the host has allowed it.
       if (p.x >= 0) {
-        var names = [], typed = (p.tx || []).length;
-        p.o.forEach(function (o, i) { if (i !== p.x && p.n[i] > 0) names.push(p.oe && p.oe[i] ? p.oe[i] : o); });
+        var names = [], listed = {};
+        p.o.forEach(function (o, i) {
+          if (i === p.x) return;
+          listed[String(o).toLowerCase()] = 1; if (p.oe && p.oe[i]) listed[String(p.oe[i]).toLowerCase()] = 1;
+          if (p.n[i] > 0) names.push(p.oe && p.oe[i] ? p.oe[i] : o);
+        });
+        // typed places, each once (they come grouped already); "Uzbekistan" typed under "Other" is not one more place
+        var typed = (p.tx || []).filter(function (t) { var w = String(Array.isArray(t) ? t[0] : t).toLowerCase(); return w && !listed[w]; }).length;
         if (names.length + typed > 0) places = { n: names.length + typed, names: names, typed: typed };
       }
     });

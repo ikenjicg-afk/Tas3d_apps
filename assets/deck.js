@@ -412,6 +412,7 @@
         '"back back tm" "name name tm" "pv pv pv" "ar ar ar" "vc vc vc" "pr nx on" "pr nx sh" "au au au" "nt nt nt" "fh fh fh" "files files files"}' +
     '}' +
     '@media (min-width:700px) and (max-aspect-ratio:1/1),(min-width:1000px) and (min-aspect-ratio:1/1){' +
+      '.dk-ls{max-width:760px}' +                          // the list of folders: not stretched across the whole tablet
       '.dk-spk .dk-back{grid-area:back;margin-top:0;padding:6px 0;min-height:44px;text-align:left;line-height:1.3}.dk-spk .dk-name{grid-area:name;margin-top:4px;font-size:26px;line-height:1.1;letter-spacing:0;font-weight:700}' +
       '.dk-spk .dk-tm{grid-area:tm;margin-top:0;justify-content:center}.dk-spk .dk-pv{grid-area:pv}.dk-spk .dk-pos{display:none}' +
       '.dk-spk .dk-ar{grid-area:ar;margin-top:12px;gap:56px}.dk-spk .dk-ar button{min-height:72px}' +
@@ -477,7 +478,7 @@
     function add(parent, tag, cls, key, text) { var e = el(tag, cls, text); parent.appendChild(e); if (key) R[key] = e; return e; }
     var wrap = add(root, 'div', 'dk');
     add(wrap, 'p', 'dk-st', 'st');
-    var list = add(wrap, 'div', '', 'list');
+    var list = add(wrap, 'div', host ? '' : 'dk-ls', 'list');
     add(list, 'p', 'dk-h', 'lh', host ? 'Folders' : 'Choose your folder');
     add(list, 'div', 'dk-items', 'items');
     add(list, 'p', 'dk-empty', 'empty');
