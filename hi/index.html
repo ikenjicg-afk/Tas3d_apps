@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'dea8312c0c';</script>
+<script>window.TAS3D_BUILD = '46faa58d68';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -528,7 +528,7 @@ button.pgi:active{background:#171716}
   <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
   <button type="button" role="tab" id="tab-nw" aria-controls="pane-nw" aria-selected="false" hidden>Meet</button>
 </nav>
-<script src="../assets/config.js?v=99f8ad1c"></script>
+<script src="../assets/config.js?v=abacd897"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -563,7 +563,7 @@ button.pgi:active{background:#171716}
   function name(key) { for (var i = 0; i < C.roles.length; i++) if (C.roles[i][0] === key) return C.roles[i][1]; return ''; }
   // networking (tab "Meet"): see further down
   var MT = C.meet || {}, MTON = !!MT.on, MKINDS = MT.kinds || [], MLOOK = MT.look || {};
-  var mtCards = {}, mtSubbed = false, mtEditing = false, mtKind = '', mtFilter = null, mtFormFor = '', mtSendT = null, mtT = null, mtSig = '', mtMySig = '', mtDelT = null;
+  var mtCards = {}, mtVer = 0, mtSubbed = false, mtEditing = false, mtKind = '', mtFilter = null, mtFormFor = '', mtSendT = null, mtT = null, mtSig = '', mtMySig = '', mtDelT = null;
 
   // ================= step 1: check-in =================
   var box = $('roles');
@@ -641,7 +641,7 @@ button.pgi:active{background:#171716}
     if (st.sent && round.id !== null && round.at > (st.ra || 0) && round.id !== st.round) {
       clearTimeout(timer); clearTimeout(qtimer); attempt = 0;
       st = fresh(); save(); pick = ''; net = ''; stats = null; justDone = false; tab = 'react';
-      mtCards = {}; mtEditing = false; mtKind = ''; mtFilter = null; mtFormFor = ''; mtSig = ''; mtMySig = ''; clearTimeout(mtSendT);
+      mtCards = {}; mtVer++; mtEditing = false; mtKind = ''; mtFilter = null; mtFormFor = ''; mtSig = ''; mtMySig = ''; clearTimeout(mtSendT); mtLeft = {}; mtRun++;
       $('qtext').value = ''; qInput();
       sheetOpen = false; vpick = []; pOpen = '';
       show('ask');
@@ -900,7 +900,7 @@ button.pgi:active{background:#171716}
     clearTimeout(liveT);
     var url = C.brokers[liveIdx % C.brokers.length], c, was = false;
     c = live = new TasMQ(url, {
-      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/team', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); mtSubs(c); conn(); quizSend(); gameFlush(true); pickUi(); if (st.mc && st.mc.pend) mtPut(); },
+      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/team', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); mtSubs(c); conn(); quizSend(); gameFlush(true); pickUi(); if (st.mc && (st.mc.pend || mtMissing())) mtPut(); },
       onMessage: onMsg,
       onClose: function () {
         if (live !== c) return;
@@ -1468,35 +1468,88 @@ button.pgi:active{background:#171716}
   }
   function mtLine(v, max) { return mtText(v, max * 2).replace(/\s+/g, ' ').trim().slice(0, max); }
   function mtMine() { return st.sent && st.mc && st.mc.k ? st.mc : null; }
-  function mtMsg() { var m = st.mc; return JSON.stringify({ g: st.round, t: Date.now(), k: m.k, n: m.n, a: m.a, c: m.c || undefined, r: st.role }); }
-  // the own card to every server, kept (or '' to take it away); with no connection: again in a moment, until it is there
+  function mtMsg() { var m = st.mc; return JSON.stringify({ g: st.round, t: m.t, k: m.k, n: m.n, a: m.a, c: m.c || undefined, r: st.role }); }   // t: when it was written (the same text when sent again)
+  // the own card to every server, kept (or '' to take it away). Each server is confirmed on its own: the guests are split
+  // between the two (half the hall on each), so a card that reached only one is sent again to the other until it is there.
+  // st.mc.pend: no server has it yet (the "sending" note); mtLeft: the servers still to get the latest text.
+  var mtLeft = {}, mtRun = 0, mtOwnSeen = null, mtChkT = null, mtFullAt = Date.now();
+  function mtMissing() { return !mtLeft.all || C.brokers.some(function (u) { return mtLeft.u[u] !== 'ok'; }); }   // (after a reload: not known, so yes)
+  function mtPutTo(url, topic, text) {                  // one server: through the open connection, or a short one of its own
+    if (live && live.ok && live.url === url) return live.publish(topic, text, { qos: 1, retain: true });
+    return new Promise(function (ok, no) {
+      var done = false, c = new TasMQ(url, {
+        onConnect: function () { c.publish(topic, text, { qos: 1, retain: true }).then(function () { fin(true); }, function () { fin(false); }); },
+        onMessage: function () {}, onClose: function () { fin(false); }
+      });
+      var to = setTimeout(function () { fin(false); }, 12000);
+      function fin(good) { if (done) return; done = true; clearTimeout(to); setTimeout(function () { try { c.close(); } catch (e) {} }, good ? 800 : 0); if (good) ok(); else no(new Error('not sent')); }
+      c.connect();
+    });
+  }
   function mtPut() {
     clearTimeout(mtSendT);
-    var mine = st; if (!st.mc) return;
-    st.mc.pend = 1; save();
-    sendKept(mtTopic(st.id), function () { return st.mc && st.mc.k ? mtMsg() : ''; }).then(function () {
-      if (st !== mine || !st.mc) return;
-      if (st.mc.k) st.mc.pend = 0; else st.mc = null;
+    var mine = st, run = ++mtRun; if (!st.mc) return;
+    if (!st.mc.t) { st.mc.t = Date.now(); save(); }
+    var text = st.mc.k ? mtMsg() : '', topic = mtTopic(st.id), urls = C.brokers.slice(), left = urls.length;
+    if (!mtLeft.all || mtLeft.text !== text) mtLeft = { all: 1, text: text, u: {} };
+    urls.forEach(function (u) { if (mtLeft.u[u] !== 'ok') mtLeft.u[u] = 'want'; });
+    var todo = urls.filter(function (u) { return mtLeft.u[u] === 'want'; });
+    if (!todo.length) return;
+    if (!urls.some(function (u) { return mtLeft.u[u] === 'ok'; })) { st.mc.pend = 1; save(); }
+    left = todo.length;
+    todo.forEach(function (u) {
+      mtPutTo(u, topic, text).then(function () { if (run === mtRun || mtLeft.text === text) mtLeft.u[u] = 'ok'; end(); }, function () { end(); });
+    });
+    function end() {
+      if (--left > 0 || st !== mine) return;
+      if (run !== mtRun) return;                       // a newer card (an edit) is on its way
+      var all = urls.every(function (u) { return mtLeft.u[u] === 'ok'; }), some = urls.some(function (u) { return mtLeft.u[u] === 'ok'; });
+      if (st.mc && some) { if (st.mc.k) st.mc.pend = 0; else if (all) st.mc = null; }
       save(); mtMySig = ''; render();
-    }, function () { if (st !== mine) return; mtSendT = setTimeout(mtPut, 6000); mtMySig = ''; render(); });
+      if (!all) mtSendT = setTimeout(mtPut, some ? 8000 : 6000);   // the server(s) still missing it: again in a moment
+    }
   }
+  // a server that lost what it kept (restarted) gets the card back: while the page is open, every meet.refresh minutes
+  // (10) the same card goes to every server again — the others see nothing new, nothing is rebuilt
+  setInterval(function () {
+    if (!st.mc || !st.mc.k || document.hidden || Date.now() - mtFullAt < (+MT.refresh || 10) * 60000) return;
+    mtFullAt = Date.now(); mtLeft = {}; mtPut();
+  }, 15000);
   // the others' cards come only once the tab has been opened (a phone that never opens it gets nothing)
-  function mtSubs(c) { if (MTON && mtSubbed && c && c.ok) c.subscribe(C.base + '/mc/+', 1); }
-  function mtOpen() { if (!MTON || mtSubbed) return; mtSubbed = true; if (live && live.ok) mtSubs(live); else openLive(); }
+  function mtSubs(c) {
+    if (!MTON || !c || !c.ok) return;
+    mtOwnSeen = null;
+    if (mtSubbed) c.subscribe(C.base + '/mc/+', 1);
+    else if (st.mc && st.mc.k) c.subscribe(mtTopic(st.id), 1);       // only the own card: is it on this server?
+    // a moment after connecting: the own card must have come back from this server; if not (the server lost it, or it
+    // never got it), it is sent to it again
+    clearTimeout(mtChkT);
+    mtChkT = setTimeout(function () {
+      if (!st.mc || !st.mc.k || !st.mc.t || live !== c || !c.ok) return;
+      if (mtOwnSeen && mtOwnSeen.u === c.url && mtOwnSeen.t >= st.mc.t) return;
+      if (!mtLeft.all) mtLeft = { all: 1, text: mtMsg(), u: {} };
+      mtLeft.u[c.url] = 'want'; mtPut();
+    }, 6000);
+  }
+  function mtOpen() { if (!MTON || mtSubbed) return; mtSubbed = true; if (live && live.ok) live.subscribe(C.base + '/mc/+', 1); else openLive(); }
   function onMc(id, text) {
     if (!/^[a-z0-9]{12,40}$/.test(id)) return;
-    if (!text) { if (mtCards[id]) { delete mtCards[id]; mtSoon(); } return; }
+    if (!text) { if (mtCards[id]) { delete mtCards[id]; mtVer++; mtSoon(); } return; }
     var d = json(text); if (!d || !st.sent || String(d.g) !== st.round || !mtK(d.k)) return;
     var n = mtLine(d.n, 30), a = mtText(d.a, 280); if (!n || !a) return;
-    var old = mtCards[id], t = +d.t || 0; if (old && old.t > t) return;   // an older copy (it came through the other server)
+    var old = mtCards[id], t = +d.t || 0;
+    if (id === st.id && live) mtOwnSeen = { u: live.url, t: t };       // the own card, as this server has it
+    if (old && old.t > t) return;                                      // an older copy (it came through the other server)
     if (!old && Object.keys(mtCards).length >= 1500) return;              // far more than a hall: somebody's script
-    mtCards[id] = { k: d.k, n: n, a: a, c: mtLine(d.c, 40), r: String(d.r || ''), t: t };
+    var nc = { k: d.k, n: n, a: a, c: mtLine(d.c, 40), r: String(d.r || ''), t: t };
+    if (old && old.k === nc.k && old.n === nc.n && old.a === nc.a && old.c === nc.c && old.r === nc.r && old.t === nc.t) return;   // the same card again (the other server, a refresh)
+    mtCards[id] = nc; mtVer++;
     mtSoon();
   }
   function mtSoon() { if (!mtT) mtT = setTimeout(function () { mtT = null; if (tab === 'nw') renderMeet(); }, 150); }
   // a contact as a button: @name or t.me/name → Telegram, a number → a call; anything else is shown as it is
   function mtLink(c) {
-    var m = /^(?:https?:\/\/)?(?:t\.me\/|telegram\.me\/)@?([A-Za-z][A-Za-z0-9_]{3,31})\/?$/.exec(c) || /^@([A-Za-z][A-Za-z0-9_]{3,31})$/.exec(c);
+    var m = /(?:^|[^A-Za-z0-9_])(?:https?:\/\/)?(?:t\.me|telegram\.me)\/@?([A-Za-z][A-Za-z0-9_]{3,31})(?![A-Za-z0-9_])/.exec(c) || /(?:^|[^A-Za-z0-9_.])@([A-Za-z][A-Za-z0-9_]{3,31})(?![A-Za-z0-9_.@])/.exec(c);
     if (m) return { u: 'https://t.me/' + m[1], t: 'Написать в Telegram · @' + m[1], tg: true };
     var d = c.replace(/[\s().\-]/g, '');
     if (/^\+?\d{7,15}$/.test(d)) return { u: 'tel:' + d, t: 'Позвонить · ' + c };
@@ -1513,7 +1566,8 @@ button.pgi:active{background:#171716}
     if (c.c) {
       var L = mtLink(c.c);
       if (L) { var a = document.createElement('a'); a.className = 'ct'; a.href = L.u; a.textContent = L.t; if (L.tg) { a.target = '_blank'; a.rel = 'noopener'; } box.appendChild(a); }
-      else { var p = line('ctp', ''); var sp = document.createElement('span'); sp.textContent = 'Контакт · Contact: '; p.appendChild(sp); p.appendChild(document.createTextNode(c.c)); }
+      // the contact as written, when it says more than the button (a number next to the @name, a note)
+      if (!L || (L.tg && !/^(@|(https?:\/\/)?t(elegram)?\.me\/@?)[A-Za-z0-9_]+\/?$/.test(c.c))) { var p = line('ctp', ''); var sp = document.createElement('span'); sp.textContent = 'Контакт · Contact: '; p.appendChild(sp); p.appendChild(document.createTextNode(c.c)); }
     }
     return box;
   }
@@ -1551,7 +1605,7 @@ button.pgi:active{background:#171716}
     $('mtForm').hidden = !form;
     $('mtMine').hidden = !mine || form;
     $('mtBoard').hidden = form;
-    mtKindButtons('mtKinds', null, function (k) { mtKind = k; mtEditing = false; mtFormFor = ''; render(); window.scrollTo(0, 0); setTimeout(function () { try { $('mtName').focus(); } catch (e) {} }, 60); });
+    mtKindButtons('mtKinds', null, function (k) { mtKind = k; mtEditing = false; mtFormFor = ''; render(); window.scrollTo(0, 0); setTimeout(function () { try { if (!$('mtForm').contains(document.activeElement)) $('mtName').focus(); } catch (e) {} }, 60); });   // (not when the guest already types in the form)
     if (form) {
       var key = st.id + '|' + (mine ? 'edit' : 'new');           // filled in once when the form opens, not while typing
       if (mtFormFor !== key) {
@@ -1587,8 +1641,8 @@ button.pgi:active{background:#171716}
       });
     }
     fbox.querySelectorAll('.chip').forEach(function (b) { var k = b.getAttribute('data-f'); b.setAttribute('aria-checked', k === f ? 'true' : 'false'); b.querySelector('b').textContent = String(cnt[k] || 0); });
-    list = list.filter(function (c) { return !f || c.k === f; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 300);
-    var sig = JSON.stringify([f, list.map(function (c) { return [c.k, c.n, c.a, c.c, c.r, c.t]; })]);
+    list = list.filter(function (c) { return !f || c.k === f; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 600);
+    var sig = f + '|' + mtVer;                         // the list is built again only when a card changed or the chip did
     if (sig !== mtSig) {
       mtSig = sig; var box = $('mtList'); box.innerHTML = '';
       list.forEach(function (c) { box.appendChild(mtCardEl(c, false)); });
@@ -1610,9 +1664,9 @@ button.pgi:active{background:#171716}
   $('mtContact').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); try { $('mtContact').blur(); } catch (x) {} } });
   $('mtGo').addEventListener('click', function () {
     if (!MTON || !st.sent || !mtFormOk()) return;
-    st.mc = { k: mtKind, n: mtLine($('mtName').value, 30), a: mtText($('mtAbout').value, 280), c: mtLine($('mtContact').value, 40), pend: 1 };
+    st.mc = { k: mtKind, n: mtLine($('mtName').value, 30), a: mtText($('mtAbout').value, 280), c: mtLine($('mtContact').value, 40), pend: 1, t: Math.max(Date.now(), st.mc && st.mc.t ? st.mc.t + 1 : 0) };
     st.mcLast = { k: st.mc.k, n: st.mc.n, a: st.mc.a, c: st.mc.c };
-    mtCards[st.id] = { k: st.mc.k, n: st.mc.n, a: st.mc.a, c: st.mc.c, r: st.role, t: Date.now() };
+    mtCards[st.id] = { k: st.mc.k, n: st.mc.n, a: st.mc.a, c: st.mc.c, r: st.role, t: st.mc.t }; mtVer++;
     mtEditing = false; mtKind = ''; mtFilter = null; mtMySig = ''; save();
     mtPut(); render(); window.scrollTo(0, 0);
   });
@@ -1623,7 +1677,7 @@ button.pgi:active{background:#171716}
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Точно убрать? · Sure?'; mtDelT = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Убрать · Remove'; }, 4000); return; }
     clearTimeout(mtDelT); b.classList.remove('sure'); b.textContent = 'Убрать · Remove';
     if (!st.mc) return;
-    st.mc = { k: '', pend: 1 }; delete mtCards[st.id]; mtFilter = null; save();
+    st.mc = { k: '', pend: 1, t: Date.now() }; delete mtCards[st.id]; mtVer++; mtFilter = null; save();
     mtPut(); render();
   });
 

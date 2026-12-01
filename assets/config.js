@@ -112,14 +112,15 @@ window.TAS3D_CHECKIN = {
   // cards — those who hire see who looks for work first, and the other way round. No pairs, nobody waits, the screen
   // does not have to be open. kinds: [key, Russian, English, the board's name for them in Russian, in English,
   // the hint in the text field (Russian · English)] — the keys are in the messages, do not rename them.
-  // look: which kind each kind sees first on the board ('' = all).
+  // look: which kind each kind sees first on the board ('' = all). refresh: every how many minutes a phone with the page open
+  // sends its own card to every server again (a server that restarted and lost it gets it back; the others see nothing new).
   meet: { on: true,
     kinds: [
       ['hire', 'Ищу сотрудников или стажёров', 'Hiring: staff or interns', 'Нанимают', 'Hiring', 'Компания, кого ищете, условия · Company, who you need, terms'],
       ['job', 'Ищу работу или стажировку', 'Looking for a job or an internship', 'Ищут работу', 'Looking for work', 'Что умеешь, опыт, какую работу ищешь · Your skills, experience, what you look for'],
       ['client', 'Ищу клиентов', 'Looking for clients', 'Ищут клиентов', 'Looking for clients', 'Что делаешь и для кого · What you do and for whom']
     ],
-    look: { hire: 'job', job: 'hire', client: '' } },
+    look: { hire: 'job', job: 'hire', client: '' }, refresh: 10 },
   // the automatic pairs made by the screen (1.12 morning) — replaced by meet above; off
   network: { on: false },
   // the talk timer (host: under Start; the speaker's page: the same row): after `glow` minutes of a running talk the row
