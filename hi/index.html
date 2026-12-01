@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '46faa58d68';</script>
+<script>window.TAS3D_BUILD = 'a7b3e2729e';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -131,7 +131,7 @@ textarea.mtin{min-height:120px;resize:vertical;font-size:16px;line-height:1.4}
 .mtnote{margin-top:10px;padding:10px 12px;border:1px solid var(--orange);background:#1a120f;font-size:15px;line-height:1.3}
 .mtnote span[lang]{display:block;margin-top:3px;font-size:13px;color:var(--mute)}
 .mtf{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
-.mtf .chip b{font-weight:400;opacity:.75;margin-left:4px}
+.mtf .chip b{font-weight:400;opacity:.75;margin-left:4px}.mtf .chip .ru{font-size:.82em;opacity:.7}
 .mcard{margin-top:10px;padding:14px;background:var(--card);border:1px solid #262625;border-left:4px solid var(--kc)}
 .mcard.mown{border-color:var(--kc)}
 .mcard .tg{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--kc)}
@@ -390,34 +390,34 @@ button.pgi:active{background:#171716}
 
     <div class="pane" id="pane-nw" role="tabpanel" aria-labelledby="tab-nw" hidden>
       <p class="kick">Meet</p>
-      <h2>Работа и клиенты</h2>
-      <p class="en" lang="en">Jobs and clients</p>
+      <h2>Jobs and clients</h2>
+      <p class="en" lang="ru">Работа и клиенты</p>
       <div id="mtStart">
-        <p class="hint">Выбери, кого ищешь, напиши пару слов о себе и о работе — и смотри карточки тех, кто ищет тебя. Связываетесь напрямую.<span lang="en">Choose what you look for, write a few words about yourself and the work, and see the cards of those who look for you. You get in touch directly.</span></p>
+        <p class="hint">Choose what you look for, write a few words about yourself and the work, and see the cards of those who look for you. You get in touch directly.<span lang="ru">Выбери, кого ищешь, напиши пару слов о себе и о работе — и смотри карточки тех, кто ищет тебя. Связываетесь напрямую.</span></p>
         <div class="mtk" id="mtKinds"></div>
       </div>
       <div id="mtForm" hidden>
-        <p class="kick mtl">Кого ищешь · Looking for</p>
+        <p class="kick mtl">Looking for · Кого ищешь</p>
         <div class="mtk" id="mtFKinds" role="radiogroup" aria-label="Looking for"></div>
-        <p class="kick mtl"><label for="mtName">Имя · Name</label></p>
-        <input type="text" class="mtin" id="mtName" maxlength="30" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Имя · Name">
-        <p class="kick mtl"><label for="mtAbout">О себе и о работе · About you and the work</label></p>
+        <p class="kick mtl"><label for="mtName">Name · Имя</label></p>
+        <input type="text" class="mtin" id="mtName" maxlength="30" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Name · Имя">
+        <p class="kick mtl"><label for="mtAbout">About you and the work · О себе и о работе</label></p>
         <textarea class="mtin" id="mtAbout" maxlength="280" rows="5"></textarea>
         <p class="mtc" id="mtCount" aria-live="polite">0 / 280</p>
-        <p class="kick mtl"><label for="mtContact">Как связаться · Contact</label></p>
-        <input type="text" class="mtin" id="mtContact" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="@telegram или +998 …">
-        <p class="hint">Карточку увидят все гости во вкладке Meet. Контакт — по желанию.<span lang="en">Every guest sees your card in Meet. The contact is up to you.</span></p>
-        <button type="button" class="big" id="mtGo" disabled><span id="mtGoT">Разместить · Post</span><span aria-hidden="true">→</span></button>
-        <div class="mtb"><button type="button" id="mtBack">Назад · Back</button></div>
+        <p class="kick mtl"><label for="mtContact">Contact · Как связаться</label></p>
+        <input type="text" class="mtin" id="mtContact" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="@telegram or +998 …">
+        <p class="hint">Every guest sees your card in Meet. The contact is up to you.<span lang="ru">Карточку увидят все гости во вкладке Meet. Контакт — по желанию.</span></p>
+        <button type="button" class="big" id="mtGo" disabled><span id="mtGoT">Post · Разместить</span><span aria-hidden="true">→</span></button>
+        <div class="mtb"><button type="button" id="mtBack">Back · Назад</button></div>
       </div>
       <div id="mtMine" hidden>
-        <p class="kick mtl">Твоя карточка · Your card</p>
+        <p class="kick mtl">Your card · Твоя карточка</p>
         <div id="mtMyCard"></div>
         <p class="mtnote" id="mtNote" role="status" hidden></p>
-        <div class="mtb"><button type="button" id="mtEdit">Изменить · Edit</button><button type="button" id="mtDel">Убрать · Remove</button></div>
+        <div class="mtb"><button type="button" id="mtEdit">Edit · Изменить</button><button type="button" id="mtDel">Remove · Убрать</button></div>
       </div>
       <div id="mtBoard">
-        <p class="kick mtl">Карточки гостей · Guests’ cards</p>
+        <p class="kick mtl">Guests’ cards · Карточки гостей</p>
         <div class="mtf" id="mtFilter" role="radiogroup" aria-label="Show"></div>
         <div id="mtList"></div>
         <p class="mempty" id="mtEmpty" hidden></p>
@@ -440,7 +440,7 @@ button.pgi:active{background:#171716}
   <div class="sheet-in">
     <p class="kick" id="pollK">Poll</p>
     <h2 id="pollQ" tabindex="-1"></h2>
-    <p class="qe" id="pollQe" lang="en"></p>
+    <p class="qe" id="pollQe" lang="ru"></p>
     <div class="roles" id="pollOpts" role="group" aria-labelledby="pollQ"></div>
     <div class="ptx" id="pollTxBox" hidden><input type="text" id="pollTx" maxlength="30" autocomplete="off" enterkeyhint="done" aria-label="Your answer"></div>
     <div class="res" id="pollRes" hidden></div>
@@ -528,7 +528,7 @@ button.pgi:active{background:#171716}
   <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
   <button type="button" role="tab" id="tab-nw" aria-controls="pane-nw" aria-selected="false" hidden>Meet</button>
 </nav>
-<script src="../assets/config.js?v=abacd897"></script>
+<script src="../assets/config.js?v=2cb90a4c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -1063,7 +1063,11 @@ button.pgi:active{background:#171716}
   var poll = null, pr = null, sheetOpen = false, vpick = [], vbusy = false, vtimer = null, vattempt = 0, seenPoll = '';
   function asList(v) { return Array.isArray(v) ? v : typeof v === 'number' ? [v] : []; }
   // the answer(s) of a vote in words; the typed one with what was typed
-  function answerText(o, tx) { return asList(o).map(function (i) { return (poll.o[i] || '') + (i === poll.x && tx ? ' (' + tx + ')' : ''); }).join(' and '); }
+  // (1.12, the organizer: "English first, Russian small under it"): a poll keeps its Russian text in q/o and the English in
+  // qe/oe; the phone shows the English big and the Russian small under it, when there is an English one
+  function pollMain(p, i) { return p.oe && p.oe[i] ? p.oe[i] : p.o[i]; }
+  function pollSub(p, i) { return p.oe && p.oe[i] && p.oe[i] !== p.o[i] ? p.o[i] : ''; }
+  function answerText(o, tx) { return asList(o).map(function (i) { return (poll.o[i] != null ? pollMain(poll, i) : '') + (i === poll.x && tx ? ' (' + tx + ')' : ''); }).join(' and '); }
   function json(x) { try { return JSON.parse(x); } catch (e) { return null; } }
   function onNow(text) {
     var d = json(text) || { k: 'none', at: 0 }, at = +d.at || 0;
@@ -1116,12 +1120,12 @@ button.pgi:active{background:#171716}
     var bar = $('pollbar');
     bar.hidden = !(view === 'remote' && has && !sheetOpen && (poll.open || v || see));
     $('pollbarK').textContent = !has ? '' : see ? (tans >= 0 || !poll.open ? 'Team poll · see the answer' : 'Team poll · your captain votes') : v || !poll.open ? 'Poll · see the results' : 'Poll · vote now';
-    $('pollbarQ').textContent = has ? poll.q : '';
+    $('pollbarQ').textContent = has ? poll.qe || poll.q : '';   // (English first)
     $('sheet').hidden = !(view === 'remote' && has && sheetOpen);
     lockScroll();
     if (!has) return;
     $('pollK').textContent = (poll.re ? 'Once more · ' : poll.au === 'team' ? 'Team poll · ' : poll.au === 'pick' ? 'For the chosen · ' : 'Poll · ') + (poll.open ? (poll.m > 1 ? 'choose up to ' + poll.m : 'voting open') : 'voting closed');
-    $('pollQ').textContent = poll.q; $('pollQe').textContent = poll.qe || '';
+    $('pollQ').textContent = poll.qe || poll.q; $('pollQe').textContent = poll.qe && poll.qe !== poll.q ? poll.q : '';
     var canVote = poll.open && !v && mine === 'vote';
     // options
     var box2 = $('pollOpts');
@@ -1131,8 +1135,8 @@ button.pgi:active{background:#171716}
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'role'; b.setAttribute('data-i', i); b.setAttribute('aria-pressed', 'false');
         b.innerHTML = '<span class="nm"></span><span class="rd" aria-hidden="true"></span>';
-        b.querySelector('.nm').textContent = o;
-        if (poll.oe && poll.oe[i] && poll.oe[i] !== o) { var em = document.createElement('em'); em.lang = 'en'; em.textContent = poll.oe[i]; b.querySelector('.nm').appendChild(em); }
+        b.querySelector('.nm').textContent = pollMain(poll, i);
+        if (pollSub(poll, i)) { var em = document.createElement('em'); em.lang = 'ru'; em.textContent = pollSub(poll, i); b.querySelector('.nm').appendChild(em); }
         b.addEventListener('click', function () {
           if (vbusy || voted() || !poll.open || pollMine() !== 'vote') return;
           var at = vpick.indexOf(i);
@@ -1173,8 +1177,8 @@ button.pgi:active{background:#171716}
       if (res.getAttribute('data-p') !== poll.id) {
         res.setAttribute('data-p', poll.id); res.innerHTML = '';
         poll.o.forEach(function (o, i) {
-          var d = document.createElement('div'); d.innerHTML = '<p><span></span><span></span></p><i><b></b></i>'; d.querySelector('span').textContent = o;
-          if (poll.oe && poll.oe[i] && poll.oe[i] !== o) { var em = document.createElement('em'); em.lang = 'en'; em.textContent = poll.oe[i]; d.querySelector('span').appendChild(em); }
+          var d = document.createElement('div'); d.innerHTML = '<p><span></span><span></span></p><i><b></b></i>'; d.querySelector('span').textContent = pollMain(poll, i);
+          if (pollSub(poll, i)) { var em = document.createElement('em'); em.lang = 'ru'; em.textContent = pollSub(poll, i); d.querySelector('span').appendChild(em); }
           res.appendChild(d);
         });
       }
@@ -1195,7 +1199,7 @@ button.pgi:active{background:#171716}
     // what the hall typed (only when the host has put it on the screen)
     var txs = showRes && pr && pr.id === poll.id && pr.tx && pr.tx.length && poll.x >= 0 ? pr.tx : null;
     $('pollTxs').hidden = !txs;
-    $('pollTxs').textContent = txs ? (poll.o[poll.x] || 'Other') + ': ' + txs.map(function (e) { return e[0] + (e[1] > 1 ? ' ' + e[1] : ''); }).join(' · ') : '';
+    $('pollTxs').textContent = txs ? (pollMain(poll, poll.x) || 'Other') + ': ' + txs.map(function (e) { return e[0] + (e[1] > 1 ? ' ' + e[1] : ''); }).join(' · ') : '';
     $('pollClose').textContent = canVote ? 'Not now' : 'Back to the remote';
   }
   $('pollOk').addEventListener('click', function () {
@@ -1550,16 +1554,16 @@ button.pgi:active{background:#171716}
   // a contact as a button: @name or t.me/name → Telegram, a number → a call; anything else is shown as it is
   function mtLink(c) {
     var m = /(?:^|[^A-Za-z0-9_])(?:https?:\/\/)?(?:t\.me|telegram\.me)\/@?([A-Za-z][A-Za-z0-9_]{3,31})(?![A-Za-z0-9_])/.exec(c) || /(?:^|[^A-Za-z0-9_.])@([A-Za-z][A-Za-z0-9_]{3,31})(?![A-Za-z0-9_.@])/.exec(c);
-    if (m) return { u: 'https://t.me/' + m[1], t: 'Написать в Telegram · @' + m[1], tg: true };
+    if (m) return { u: 'https://t.me/' + m[1], t: 'Telegram · @' + m[1], tg: true };
     var d = c.replace(/[\s().\-]/g, '');
-    if (/^\+?\d{7,15}$/.test(d)) return { u: 'tel:' + d, t: 'Позвонить · ' + c };
+    if (/^\+?\d{7,15}$/.test(d)) return { u: 'tel:' + d, t: 'Call · ' + c };
     return null;
   }
   function mtCardEl(c, me) {
     var k = mtK(c.k) || ['', '', '', '', ''], box = document.createElement('div');
     box.className = 'mcard' + (me ? ' mown' : ''); box.style.setProperty('--kc', MTCOL[c.k] || '#8b8b87');
     function line(cls, txt) { var e = document.createElement('p'); e.className = cls; e.textContent = txt; box.appendChild(e); return e; }
-    line('tg', k[1] + ' · ' + k[2]);
+    line('tg', k[4] + ' · ' + k[3]);
     line('n', c.n);
     var rn = name(c.r); if (rn) line('r', rn);
     line('a', c.a);
@@ -1567,7 +1571,7 @@ button.pgi:active{background:#171716}
       var L = mtLink(c.c);
       if (L) { var a = document.createElement('a'); a.className = 'ct'; a.href = L.u; a.textContent = L.t; if (L.tg) { a.target = '_blank'; a.rel = 'noopener'; } box.appendChild(a); }
       // the contact as written, when it says more than the button (a number next to the @name, a note)
-      if (!L || (L.tg && !/^(@|(https?:\/\/)?t(elegram)?\.me\/@?)[A-Za-z0-9_]+\/?$/.test(c.c))) { var p = line('ctp', ''); var sp = document.createElement('span'); sp.textContent = 'Контакт · Contact: '; p.appendChild(sp); p.appendChild(document.createTextNode(c.c)); }
+      if (!L || (L.tg && !/^(@|(https?:\/\/)?t(elegram)?\.me\/@?)[A-Za-z0-9_]+\/?$/.test(c.c))) { var p = line('ctp', ''); var sp = document.createElement('span'); sp.textContent = 'Contact · Контакт: '; p.appendChild(sp); p.appendChild(document.createTextNode(c.c)); }
     }
     return box;
   }
@@ -1579,7 +1583,7 @@ button.pgi:active{background:#171716}
     MKINDS.forEach(function (k) {
       var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-k', k[0]); b.style.setProperty('--kc', MTCOL[k[0]] || '#8b8b87');
       if (sel !== null) { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); }
-      b.appendChild(document.createTextNode(k[1])); var sm = document.createElement('small'); sm.lang = 'en'; sm.textContent = k[2]; b.appendChild(sm);
+      b.appendChild(document.createTextNode(k[2])); var sm = document.createElement('small'); sm.lang = 'ru'; sm.textContent = k[1]; b.appendChild(sm);
       b.addEventListener('click', function () { pick(k[0]); });
       box.appendChild(b);
     });
@@ -1614,7 +1618,7 @@ button.pgi:active{background:#171716}
         else { var was = st.mcLast || {}; $('mtName').value = was.n || ''; $('mtAbout').value = was.k === mtKind ? was.a || '' : ''; $('mtContact').value = was.c || ''; }
       }
       mtKindButtons('mtFKinds', mtKind, function (k) { mtKind = k; mtKindButtons('mtFKinds', mtKind, null); mtFormUi(); });
-      $('mtGoT').textContent = mine ? 'Сохранить · Save' : 'Разместить · Post';
+      $('mtGoT').textContent = mine ? 'Save · Сохранить' : 'Post · Разместить';
       mtFormUi();
       return;
     }
@@ -1633,9 +1637,9 @@ button.pgi:active{background:#171716}
     var f = mtFilter !== null ? mtFilter : mine ? (MLOOK[mine.k] || '') : '';
     var fbox = $('mtFilter');
     if (!fbox.childNodes.length) {
-      [['', 'Все', 'All']].concat(MKINDS.map(function (k) { return [k[0], k[3], k[4]]; })).forEach(function (x) {
+      [['', 'All', 'Все']].concat(MKINDS.map(function (k) { return [k[0], k[4], k[3]]; })).forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('role', 'radio'); b.setAttribute('data-f', x[0]);
-        b.appendChild(document.createTextNode(x[1] + ' · ' + x[2])); b.appendChild(document.createElement('b'));
+        b.appendChild(document.createTextNode(x[1])); var ru = document.createElement('span'); ru.className = 'ru'; ru.lang = 'ru'; ru.textContent = ' · ' + x[2]; b.appendChild(ru); b.appendChild(document.createElement('b'));
         b.addEventListener('click', function () { mtFilter = x[0]; renderMeet(); });
         fbox.appendChild(b);
       });
@@ -1653,10 +1657,10 @@ button.pgi:active{background:#171716}
       : f ? ['Здесь пока пусто. Загляни чуть позже — карточки появляются в течение дня.', 'Nothing here yet. Look again later: cards come in all day.']
       : ['Пока никто не разместил карточку. Будь первым!', 'Nobody has posted a card yet. Be the first!']);
   }
-  function setTwo(el, t) {                              // Russian, and English small under it
+  function setTwo(el, t) {                              // t: [Russian, English] — shown English, and Russian small under it
     var k = t[0] + '|' + t[1]; if (el.getAttribute('data-k') === k) return;
-    el.setAttribute('data-k', k); el.textContent = t[0];
-    var e = document.createElement('span'); e.lang = 'en'; e.textContent = t[1]; el.appendChild(e);
+    el.setAttribute('data-k', k); el.textContent = t[1];
+    var e = document.createElement('span'); e.lang = 'ru'; e.textContent = t[0]; el.appendChild(e);
   }
   $('mtName').addEventListener('input', mtFormUi);
   $('mtAbout').addEventListener('input', mtFormUi);
@@ -1674,8 +1678,8 @@ button.pgi:active{background:#171716}
   $('mtEdit').addEventListener('click', function () { mtEditing = true; mtFormFor = ''; render(); window.scrollTo(0, 0); });
   $('mtDel').addEventListener('click', function () {
     var b = $('mtDel');
-    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Точно убрать? · Sure?'; mtDelT = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Убрать · Remove'; }, 4000); return; }
-    clearTimeout(mtDelT); b.classList.remove('sure'); b.textContent = 'Убрать · Remove';
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Sure? · Точно убрать?'; mtDelT = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Remove · Убрать'; }, 4000); return; }
+    clearTimeout(mtDelT); b.classList.remove('sure'); b.textContent = 'Remove · Убрать';
     if (!st.mc) return;
     st.mc = { k: '', pend: 1, t: Date.now() }; delete mtCards[st.id]; mtVer++; mtFilter = null; save();
     mtPut(); render();

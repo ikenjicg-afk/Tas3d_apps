@@ -87,7 +87,7 @@ window.TAS3D_CHECKIN = {
     ['Сколько лет ты в профессии?', ['Ещё учусь', 'До 2 лет', '2–5 лет', '5–10 лет', 'Руководитель или владелец студии'],
       { en: ['How many years have you been in the profession?', ['Still studying', 'Up to 2 years', '2–5 years', '5–10 years', 'Studio head or owner']] }],
     ['Откуда вы?', ['Узбекистан', 'Россия', 'Казахстан', 'Беларусь', 'Другое'],
-      { x: 4, xp: 'Город или страна · City or country', en: ['Where are you from?', ['Uzbekistan', 'Russia', 'Kazakhstan', 'Belarus', 'Other']] }],
+      { x: 4, xp: 'City or country · Город или страна', en: ['Where are you from?', ['Uzbekistan', 'Russia', 'Kazakhstan', 'Belarus', 'Other']] }],
     ['Английский доклад без перевода понимаете?', ['Да, полностью', 'Наполовину', 'Жду перевод', 'Киваю с умным видом'],
       { en: ['Do you understand a talk in English without translation?', ['Yes, completely', 'About half', 'Waiting for the translation', 'I nod and look smart']] }],
     ['Как часто используешь ИИ в работе?', ['Каждый день', 'Иногда — для идей и референсов', 'Пока присматриваюсь', 'Не использую', 'Боюсь, что это он использует меня'],
@@ -116,9 +116,9 @@ window.TAS3D_CHECKIN = {
   // sends its own card to every server again (a server that restarted and lost it gets it back; the others see nothing new).
   meet: { on: true,
     kinds: [
-      ['hire', 'Ищу сотрудников или стажёров', 'Hiring: staff or interns', 'Нанимают', 'Hiring', 'Компания, кого ищете, условия · Company, who you need, terms'],
-      ['job', 'Ищу работу или стажировку', 'Looking for a job or an internship', 'Ищут работу', 'Looking for work', 'Что умеешь, опыт, какую работу ищешь · Your skills, experience, what you look for'],
-      ['client', 'Ищу клиентов', 'Looking for clients', 'Ищут клиентов', 'Looking for clients', 'Что делаешь и для кого · What you do and for whom']
+      ['hire', 'Ищу сотрудников или стажёров', 'Hiring: staff or interns', 'Нанимают', 'Hiring', 'Company, who you need, terms · Компания, кого ищете, условия'],
+      ['job', 'Ищу работу или стажировку', 'Looking for a job or an internship', 'Ищут работу', 'Looking for work', 'Your skills, experience, what you look for · Что умеешь, опыт, какую работу ищешь'],
+      ['client', 'Ищу клиентов', 'Looking for clients', 'Ищут клиентов', 'Looking for clients', 'What you do and for whom · Что делаешь и для кого']
     ],
     look: { hire: 'job', job: 'hire', client: '' }, refresh: 10 },
   // the automatic pairs made by the screen (1.12 morning) — replaced by meet above; off

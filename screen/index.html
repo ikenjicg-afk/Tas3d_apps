@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '46faa58d68';</script>
+<script>window.TAS3D_BUILD = 'a7b3e2729e';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -469,7 +469,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
   <section class="main pollv" id="vPoll" aria-live="polite" hidden>
     <p class="lbl pk" id="pK">Poll · voting open</p>
     <h2 class="pq" id="pQ"></h2>
-    <p class="pqe" id="pQe" lang="en"></p>
+    <p class="pqe" id="pQe" lang="ru"></p>
     <div class="rows prows" id="pRows"></div>
     <div class="tst" id="pTeams" hidden></div>
     <p class="ptx" id="pTx" hidden></p>
@@ -669,7 +669,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
   document.addEventListener('visibilitychange', function () { if (document.hidden) Object.keys(frames).forEach(function (id) { if (!frames[id].t) byTimer(id); }); });
 })();
 </script>
-<script src="../assets/config.js?v=abacd897"></script>
+<script src="../assets/config.js?v=2cb90a4c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/hub.js?v=25e934c1"></script>
 <script src="../assets/deck.js?v=8ddcf697"></script>
@@ -829,13 +829,14 @@ html.pv .ctl,html.pv .setp{display:none!important}
       all.forEach(function (p) {
         var c = document.createElement('div'); c.className = 'pcard';
         c.innerHTML = '<div class="ph"><h3></h3><span class="tot"></span></div><div class="rows"></div>';
-        c.querySelector('h3').textContent = p.q;
-        if (p.qe) { var qs = document.createElement('p'); qs.className = 'qe2'; qs.lang = 'en'; qs.textContent = p.qe; c.insertBefore(qs, c.querySelector('.rows')); }
+        // (1.12, the organizer: English first, Russian small under it — the poll keeps Russian in q/o and English in qe/oe)
+        c.querySelector('h3').textContent = p.qe || p.q;
+        if (p.qe && p.qe !== p.q) { var qs = document.createElement('p'); qs.className = 'qe2'; qs.lang = 'ru'; qs.textContent = p.q; c.insertBefore(qs, c.querySelector('.rows')); }
         var rs = [];
-        p.o.forEach(function (o) {
+        p.o.forEach(function (o, oi) {
           var d = document.createElement('div'); d.className = 'row';
           d.innerHTML = '<span class="nm"></span><span class="bar' + (p.tv ? ' tb' : '') + '"><i></i><span class="tch"></span></span><span class="n">0</span><span class="pc">0%</span>';
-          d.querySelector('.nm').textContent = o;
+          d.querySelector('.nm').textContent = p.oe && p.oe[oi] ? p.oe[oi] : o;
           c.querySelector('.rows').appendChild(d);
           rs.push({ el: d, bar: d.querySelector('.bar i'), n: d.querySelector('.n'), pc: d.querySelector('.pc'), tch: d.querySelector('.tch'), v: 1e9 });   // 1e9: no "bump" when the card is drawn
         });
@@ -945,8 +946,9 @@ html.pv .ctl,html.pv .setp{display:none!important}
     p.o.forEach(function (o) {
       var d = document.createElement('div'); d.className = 'row';
       d.innerHTML = '<span class="nm"></span><span class="bar"><i></i><span class="tch"></span></span><span class="n">0</span><span class="pc">0%</span>';
-      d.querySelector('.nm').textContent = o;
-      if (p.oe && p.oe[prow.length] && p.oe[prow.length] !== o) { var sm = document.createElement('small'); sm.lang = 'en'; sm.textContent = p.oe[prow.length]; d.querySelector('.nm').appendChild(sm); }
+      var oe = p.oe && p.oe[prow.length] ? p.oe[prow.length] : '';                 // English big, Russian small under it
+      d.querySelector('.nm').textContent = oe || o;
+      if (oe && oe !== o) { var sm = document.createElement('small'); sm.lang = 'ru'; sm.textContent = o; d.querySelector('.nm').appendChild(sm); }
       $('pRows').appendChild(d);
       prow.push({ el: d, bar: d.querySelector('.bar i'), n: d.querySelector('.n'), pc: d.querySelector('.pc'), tch: d.querySelector('.tch'), v: 0 });
     });
@@ -1058,7 +1060,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
       if ($('pTx').getAttribute('data-s') !== ptxSig) {
         $('pTx').setAttribute('data-s', ptxSig); $('pTx').innerHTML = '';
         if (ptx) {
-          $('pTx').appendChild(document.createTextNode((p.o[p.x] || 'Other') + ': '));
+          $('pTx').appendChild(document.createTextNode(((p.oe && p.oe[p.x]) || p.o[p.x] || 'Other') + ': '));   // (English first)
           ptx.forEach(function (e, k) {
             if (k) $('pTx').appendChild(document.createTextNode(' · '));
             var b = document.createElement('b'); b.textContent = e[0]; $('pTx').appendChild(b);
@@ -1066,7 +1068,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
           });
         }
       }
-      $('pQ').textContent = p.q; $('pQe').textContent = p.qe || '';
+      $('pQ').textContent = p.qe || p.q; $('pQe').textContent = p.qe && p.qe !== p.q ? p.q : '';
       bars(prow, S.pollCounts, S.pollTotal);
       $('pTeams').hidden = !pt;
       if (pt) { prow.forEach(function (r, i) { teamChips(r.tch, pt, i); r.pc.textContent = ''; }); teamStatus($('pTeams'), pt); }
