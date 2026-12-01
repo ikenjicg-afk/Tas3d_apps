@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'e3ea233c20';</script>
+<script>window.TAS3D_BUILD = 'dea8312c0c';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -669,9 +669,9 @@ html.pv .ctl,html.pv .setp{display:none!important}
   document.addEventListener('visibilitychange', function () { if (document.hidden) Object.keys(frames).forEach(function (id) { if (!frames[id].t) byTimer(id); }); });
 })();
 </script>
-<script src="../assets/config.js?v=c7dadeeb"></script>
+<script src="../assets/config.js?v=99f8ad1c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=44c4d180"></script>
+<script src="../assets/hub.js?v=25e934c1"></script>
 <script src="../assets/deck.js?v=8ddcf697"></script>
 <script src="../assets/slides.js?v=466d9f32"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
@@ -894,7 +894,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
     }
     if (finPh > 0) facts.push({ k: 'Photos of the day', n: finPh, t: finPh === 1 ? 'photo from the hall' : 'photos from the hall' });
     if (d.gm) facts.push({ k: 'The render game', n: d.gm.ms, fmt: ftime, t: d.gm.np + (d.gm.np === 1 ? ' person' : ' people') + ' rendered TAS3D 2026 together' });
-    if (d.nw && d.nw.m > 0) facts.push({ k: 'Networking', n: d.nw.m, t: (d.nw.m === 1 ? 'pair' : 'pairs') + ' found each other in the hall', o: 1 });
+    if (d.meet) facts.push({ k: 'Meet', n: d.meet.n, t: (d.meet.n === 1 ? 'card' : 'cards') + ' from the hall: ' + ((C.meet && C.meet.kinds) || []).filter(function (k) { return d.meet.by[k[0]]; }).map(function (k) { return d.meet.by[k[0]] + ' · ' + k[4].toLowerCase(); }).join(', '), o: 1 });
     var roles = d.roles.filter(function (r) { return r[2] > 0; }).sort(function (a, b) { return b[2] - a[2]; });
     // built again only when the set of parts changes; the numbers are then set in place
     var sig = JSON.stringify([top.map(function (x) { return x.k; }), facts.map(function (x) { return x.k; }), roles.map(function (r) { return r[0]; })]);

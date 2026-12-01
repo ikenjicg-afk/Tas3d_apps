@@ -106,17 +106,22 @@ window.TAS3D_CHECKIN = {
     ['In sketches, what should you prioritize? (Choose 2 answers)', ['Modeling', 'Lighting', 'High-res render', 'Exploration'], { m: 2, by: 'Wellington Franzão' }]
   ],
 
-  // networking (1.12: the guests' tab "Meet"; nothing in the host panel and nothing on the big screen — the organizer:
-  // "only on the guests' phones, the host checks nothing"). A guest gives a first name and what they look for; the screen
-  // page pairs the guests by itself, all day: first those who complete each other (work ↔ employees, clients ↔ architects
-  // and developers, partners ↔ partners), then different roles, then anybody. Both phones show the same colour and number.
-  // on: false = no tab. hold: seconds a guest waits for a good match before anybody will do; ack: seconds both phones have
-  // to show the match (a phone that sleeps does not keep anybody waiting); away: seconds without a sign from a phone after
-  // which it is not matched; old: minutes after which a pair nobody closed is let go.
-  // wants: [key, Russian, English] — the keys are used in the matching (hub.js), do not rename them.
-  network: { on: true, hold: 12, ack: 20, away: 25, old: 20,
-    colors: [['Orange', '#f05a28'], ['Blue', '#2f7cf6'], ['Green', '#1fb57a'], ['Purple', '#a35cf0'], ['Yellow', '#e8b020'], ['Pink', '#e8488a']],
-    wants: [['clients', 'Клиентов', 'Clients'], ['work', 'Работу', 'Work'], ['staff', 'Сотрудников', 'Employees'], ['partners', 'Партнёров', 'Partners'], ['talk', 'Просто пообщаться', 'Just to talk']] },
+  // Meet (the guests' tab; 1.12, 12:20 — the organizer: "only those who look for employees or interns, those who look for a
+  // job or an internship, and the clients"). A board on the phones only, nothing on the screen or in the host panel: a guest
+  // posts one card (first name, a few words about themselves and the work, a contact if they like) and sees the others'
+  // cards — those who hire see who looks for work first, and the other way round. No pairs, nobody waits, the screen
+  // does not have to be open. kinds: [key, Russian, English, the board's name for them in Russian, in English,
+  // the hint in the text field (Russian · English)] — the keys are in the messages, do not rename them.
+  // look: which kind each kind sees first on the board ('' = all).
+  meet: { on: true,
+    kinds: [
+      ['hire', 'Ищу сотрудников или стажёров', 'Hiring: staff or interns', 'Нанимают', 'Hiring', 'Компания, кого ищете, условия · Company, who you need, terms'],
+      ['job', 'Ищу работу или стажировку', 'Looking for a job or an internship', 'Ищут работу', 'Looking for work', 'Что умеешь, опыт, какую работу ищешь · Your skills, experience, what you look for'],
+      ['client', 'Ищу клиентов', 'Looking for clients', 'Ищут клиентов', 'Looking for clients', 'Что делаешь и для кого · What you do and for whom']
+    ],
+    look: { hire: 'job', job: 'hire', client: '' } },
+  // the automatic pairs made by the screen (1.12 morning) — replaced by meet above; off
+  network: { on: false },
   // the talk timer (host: under Start; the speaker's page: the same row): after `glow` minutes of a running talk the row
   // glows softly in orange (a slow pulse, nothing jumps) — on the speaker's phone and in the host panel. 0 = never.
   timer: { glow: 30 },

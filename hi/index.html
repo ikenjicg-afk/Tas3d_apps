@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'e3ea233c20';</script>
+<script>window.TAS3D_BUILD = 'dea8312c0c';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TAS3D 2026</title>
 <meta name="robots" content="noindex">
@@ -112,43 +112,35 @@ h1{margin-top:10px;font-size:clamp(56px,17vw,112px);line-height:.9;letter-spacin
 .tabs.t5 button{font-size:11px;letter-spacing:0;padding:0 1px}.tabs.t5 button em{margin-left:3px;min-width:16px;padding:1px 4px;font-size:10px}
 @media (max-width:360px){nav.tabs.t5 button[role="tab"]{font-size:9.5px}}
 @media (max-width:339px){nav.tabs.t5{padding-left:6px;padding-right:6px}nav.tabs.t5 button[role="tab"]{font-size:8.5px}}
-/* networking (tab Meet) */
+/* Meet: the board of cards (jobs and clients) */
 .pane .en{margin-top:6px;color:var(--mute);font-size:15px}
 .pane .hint span[lang]{display:block;margin-top:3px;font-size:13px}
-.nwl{margin-top:22px}
-.nwin{display:block;width:100%;height:56px;margin-top:8px;padding:0 14px;border:1px solid #3a3a38;border-radius:0;background:#141413;color:var(--fg);font:inherit;font-size:20px;outline:0}
-.nwin:focus{border-color:var(--orange)}.nwin::placeholder{color:var(--mute)}
-.nwch .chip{min-height:48px;padding:6px 14px;border-radius:0;text-align:left;line-height:1.15}
-.nwch .chip small{display:block;margin-top:2px;font-size:12px;color:var(--mute)}
-.nwch .chip[aria-checked="true"] small{color:rgba(255,255,255,.85)}
-.nwme{margin-top:18px;font-size:15px;color:var(--mute)}.nwme b{color:var(--fg);font-weight:700}
-#nwGo{margin-top:18px}#nwGo[disabled]{opacity:.4}
-.nwnote{margin-top:12px;padding:10px 12px;border:1px solid var(--orange);background:#1a120f;font-size:15px;line-height:1.3}
-.nwnote span[lang]{display:block;margin-top:3px;font-size:13px;color:var(--mute)}
-.nwcard{margin-top:18px;padding:14px;background:var(--card);border:1px solid #262625}
-.nwcard .n{font-size:24px;line-height:1.1}.nwcard .s{margin-top:5px;font-size:15px;color:var(--mute)}
-.nwb{margin-top:14px;display:flex;gap:22px}
-.nwb button{background:none;border:0;padding:10px 0;color:var(--mute);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-#nwMore{margin-top:18px;font-size:17px;text-align:left}
-.nwdots i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--orange);animation:nwd 1.2s ease-in-out infinite}
-.nwdots i:nth-child(2){animation-delay:.2s}.nwdots i:nth-child(3){animation-delay:.4s}
-@keyframes nwd{0%,80%,100%{opacity:.25}40%{opacity:1}}
-/* the match: the whole phone in the pair's colour, the number big — two people find each other across the hall */
-.nwp{position:fixed;left:0;right:0;top:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));z-index:3;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 16px;background:var(--pc,#2f7cf6);color:#fff;overflow:hidden}
-.nwp[hidden]{display:none}
-.nwp.dk{color:#111}
-.nwp .kick{color:inherit;opacity:.85}
-.nwp .nwpt{margin-top:8px;font-size:19px;line-height:1.2}.nwp .nwpt span{display:block;margin-top:4px;font-size:14px;opacity:.8}
-.nwnum{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.nwnum b{font-size:min(52vw,34vh);line-height:.85;letter-spacing:-.04em;font-weight:700;font-variant-numeric:tabular-nums}
-.nwnum span{margin-top:10px;font-size:18px;letter-spacing:.2em;text-transform:uppercase}
-.nwpc{padding:14px;background:rgba(0,0,0,.22)}.nwp.dk .nwpc{background:rgba(0,0,0,.1)}
-.nwpc .n{font-size:28px;line-height:1.05}.nwpc .s{margin-top:5px;font-size:16px}.nwpc .e{margin-top:3px;font-size:13px;opacity:.8}
-.nwpb{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.nwpb button{min-height:60px;border:0;border-radius:0;font:inherit;font-size:15px;font-weight:700;line-height:1.15;cursor:pointer;touch-action:manipulation}
-.nwpb button small{display:block;font-size:12px;font-weight:400;opacity:.8}
-#nwMetB{background:#fff;color:#111}#nwSkip{background:rgba(0,0,0,.28);color:#fff}
-.nwp.dk #nwMetB{background:#111;color:#fff}.nwp.dk #nwSkip{background:rgba(0,0,0,.18);color:#111}
+.mtl{margin-top:22px}
+.mtk{margin-top:14px;display:grid;gap:8px}
+.mtk button{display:block;width:100%;min-height:60px;padding:10px 14px;border:1px solid #3a3a38;border-left:4px solid var(--kc);border-radius:0;background:var(--card);color:var(--fg);font:inherit;font-size:17px;font-weight:700;line-height:1.2;text-align:left;cursor:pointer}
+.mtk button small{display:block;margin-top:3px;font-size:13px;font-weight:400;color:var(--mute)}
+.mtk button[aria-checked="true"]{background:#24201e;border-color:var(--kc)}
+.mtin{display:block;width:100%;margin-top:8px;padding:12px 14px;border:1px solid #3a3a38;border-radius:0;background:#141413;color:var(--fg);font:inherit;font-size:18px;outline:0}
+textarea.mtin{min-height:120px;resize:vertical;font-size:16px;line-height:1.4}
+.mtin:focus{border-color:var(--orange)}.mtin::placeholder{color:var(--mute)}
+.mtc{margin-top:4px;font-size:12px;color:var(--mute);text-align:right}
+#mtGo{margin-top:18px}#mtGo[disabled]{opacity:.4}
+.mtb{margin-top:10px;display:flex;flex-wrap:wrap;gap:22px}
+.mtb button{background:none;border:0;padding:10px 0;color:var(--mute);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.mtb button.sure{color:var(--orange)}
+.mtnote{margin-top:10px;padding:10px 12px;border:1px solid var(--orange);background:#1a120f;font-size:15px;line-height:1.3}
+.mtnote span[lang]{display:block;margin-top:3px;font-size:13px;color:var(--mute)}
+.mtf{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.mtf .chip b{font-weight:400;opacity:.75;margin-left:4px}
+.mcard{margin-top:10px;padding:14px;background:var(--card);border:1px solid #262625;border-left:4px solid var(--kc)}
+.mcard.mown{border-color:var(--kc)}
+.mcard .tg{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--kc)}
+.mcard .n{margin-top:4px;font-size:21px;line-height:1.15;overflow-wrap:anywhere}
+.mcard .r{margin-top:2px;font-size:14px;color:var(--mute)}
+.mcard .a{margin-top:8px;font-size:16px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.mcard .ct{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:0 14px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.mcard .ctp{margin-top:8px;font-size:15px;overflow-wrap:anywhere}.mcard .ctp span{color:var(--mute)}
+.mempty{margin-top:14px;color:var(--mute);font-size:15px}.mempty span[lang]{display:block;margin-top:3px;font-size:13px}
 .tabs button em{font-style:normal;display:inline-block;min-width:18px;margin-left:6px;padding:1px 5px;background:var(--orange);color:#fff;font-size:11px;border-radius:9px}
 
 .acts{margin-top:32px;font-size:15px}
@@ -397,37 +389,38 @@ button.pgi:active{background:#171716}
     </div>
 
     <div class="pane" id="pane-nw" role="tabpanel" aria-labelledby="tab-nw" hidden>
-      <div id="nwForm">
-        <p class="kick">Networking</p>
-        <h2>Познакомиться в перерыве</h2>
-        <p class="en" lang="en">Meet someone in the break</p>
-        <p class="hint">Приложение найдёт тебе пару в зале: у вас обоих на телефоне будет один цвет и номер.<span lang="en">The app finds you a match in the hall: you both get the same colour and number.</span></p>
-        <p class="kick nwl">Как тебя зовут · Your name</p>
-        <input type="text" class="nwin" id="nwName" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="Имя · First name" aria-label="Your first name">
-        <p class="kick nwl">Кого ищешь · Looking for</p>
-        <div class="chips nwch" id="nwWants" role="radiogroup" aria-label="Looking for"></div>
-        <p class="nwme">Ты · You are: <b id="nwRole"></b></p>
-        <button type="button" class="big" id="nwGo" disabled><span id="nwGoT">Участвую · I’m in</span><span aria-hidden="true">→</span></button>
-        <div class="nwb" id="nwFormB" hidden><button type="button" id="nwCancel">Назад · Back</button></div>
-        <p class="hint">Твоя пара увидит только имя, роль и кого ты ищешь. Контактами меняетесь лично.<span lang="en">Your match sees only your first name, your role and what you look for. You swap contacts in person.</span></p>
+      <p class="kick">Meet</p>
+      <h2>Работа и клиенты</h2>
+      <p class="en" lang="en">Jobs and clients</p>
+      <div id="mtStart">
+        <p class="hint">Выбери, кого ищешь, напиши пару слов о себе и о работе — и смотри карточки тех, кто ищет тебя. Связываетесь напрямую.<span lang="en">Choose what you look for, write a few words about yourself and the work, and see the cards of those who look for you. You get in touch directly.</span></p>
+        <div class="mtk" id="mtKinds"></div>
       </div>
-      <div id="nwWait" hidden>
-        <p class="kick">Networking</p>
-        <h2>Ищем тебе пару</h2>
-        <p class="en" lang="en">Looking for your match</p>
-        <p class="nwdots" style="margin-top:14px" aria-hidden="true"><i></i><i></i><i></i></p>
-        <p class="nwnote" id="nwNote" role="status" hidden></p>
-        <p class="hint" id="nwIn" role="status"></p>
-        <div class="nwcard"><p class="n" id="nwMeN"></p><p class="s" id="nwMeS"></p></div>
-        <div class="nwb"><button type="button" id="nwEdit">Изменить · Edit</button><button type="button" id="nwLeave">Выйти · Leave</button></div>
+      <div id="mtForm" hidden>
+        <p class="kick mtl">Кого ищешь · Looking for</p>
+        <div class="mtk" id="mtFKinds" role="radiogroup" aria-label="Looking for"></div>
+        <p class="kick mtl"><label for="mtName">Имя · Name</label></p>
+        <input type="text" class="mtin" id="mtName" maxlength="30" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Имя · Name">
+        <p class="kick mtl"><label for="mtAbout">О себе и о работе · About you and the work</label></p>
+        <textarea class="mtin" id="mtAbout" maxlength="280" rows="5"></textarea>
+        <p class="mtc" id="mtCount" aria-live="polite">0 / 280</p>
+        <p class="kick mtl"><label for="mtContact">Как связаться · Contact</label></p>
+        <input type="text" class="mtin" id="mtContact" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="@telegram или +998 …">
+        <p class="hint">Карточку увидят все гости во вкладке Meet. Контакт — по желанию.<span lang="en">Every guest sees your card in Meet. The contact is up to you.</span></p>
+        <button type="button" class="big" id="mtGo" disabled><span id="mtGoT">Разместить · Post</span><span aria-hidden="true">→</span></button>
+        <div class="mtb"><button type="button" id="mtBack">Назад · Back</button></div>
       </div>
-      <div id="nwMet" hidden>
-        <p class="kick">Networking</p>
-        <h2>Вы встретились!</h2>
-        <p class="en" lang="en">You met</p>
-        <div class="nwcard"><p class="n" id="nwMetN"></p><p class="s" id="nwMetS"></p></div>
-        <button type="button" class="big" id="nwMore"><span>Ещё пара · One more match</span><span aria-hidden="true">→</span></button>
-        <div class="nwb"><button type="button" id="nwLeave2">Выйти · Leave</button></div>
+      <div id="mtMine" hidden>
+        <p class="kick mtl">Твоя карточка · Your card</p>
+        <div id="mtMyCard"></div>
+        <p class="mtnote" id="mtNote" role="status" hidden></p>
+        <div class="mtb"><button type="button" id="mtEdit">Изменить · Edit</button><button type="button" id="mtDel">Убрать · Remove</button></div>
+      </div>
+      <div id="mtBoard">
+        <p class="kick mtl">Карточки гостей · Guests’ cards</p>
+        <div class="mtf" id="mtFilter" role="radiogroup" aria-label="Show"></div>
+        <div id="mtList"></div>
+        <p class="mempty" id="mtEmpty" hidden></p>
       </div>
     </div>
 
@@ -528,21 +521,14 @@ button.pgi:active{background:#171716}
   <div class="im"><img id="phvImg" alt=""></div>
   <div class="bar"><button type="button" id="phvPrev" aria-label="Previous photo">‹</button><span id="phvCap"></span><a id="phvSave" href="#" target="_blank" rel="noopener">Save</a><button type="button" id="phvNext" aria-label="Next photo">›</button></div>
 </div>
-<div class="nwp" id="nwPair" role="dialog" aria-labelledby="nwPK" hidden>
-  <p class="kick" id="nwPK">Networking · твоя пара · your match</p>
-  <p class="nwpt">Подними телефон — у твоей пары такой же экран<span lang="en">Raise your phone — your match has the same screen</span></p>
-  <div class="nwnum"><b id="nwNum"></b><span id="nwCol"></span></div>
-  <div class="nwpc"><p class="n" id="nwPN"></p><p class="s" id="nwPS"></p><p class="e" id="nwPE" lang="en"></p></div>
-  <div class="nwpb"><button type="button" id="nwMetB">Мы встретились ✓<small>We met</small></button><button type="button" id="nwSkip">Другая пара<small>Another match</small></button></div>
-</div>
 <nav class="tabs" id="tabs" role="tablist" hidden>
   <button type="button" role="tab" id="tab-react" aria-controls="pane-react" aria-selected="true">Reactions</button>
   <button type="button" role="tab" id="tab-ask" aria-controls="pane-ask" aria-selected="false">Questions<em id="qbadge" hidden></em></button>
   <button type="button" role="tab" id="tab-prog" aria-controls="pane-prog" aria-selected="false">Agenda</button>
   <button type="button" role="tab" id="tab-ph" aria-controls="pane-ph" aria-selected="false" hidden>Photos</button>
-  <button type="button" role="tab" id="tab-nw" aria-controls="pane-nw" aria-selected="false" hidden>Meet<em id="nwBadge" hidden>1</em></button>
+  <button type="button" role="tab" id="tab-nw" aria-controls="pane-nw" aria-selected="false" hidden>Meet</button>
 </nav>
-<script src="../assets/config.js?v=c7dadeeb"></script>
+<script src="../assets/config.js?v=99f8ad1c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -576,7 +562,8 @@ button.pgi:active{background:#171716}
   save();
   function name(key) { for (var i = 0; i < C.roles.length; i++) if (C.roles[i][0] === key) return C.roles[i][1]; return ''; }
   // networking (tab "Meet"): see further down
-  var NWC = C.network || {}, NWON = !!NWC.on, NWANTS = NWC.wants || [], NCOLS = NWC.colors || [], nwSentAt = 0, nwT = 0, nwEdit = false, nwPick = '', nwFormFor = '', ns = null;
+  var MT = C.meet || {}, MTON = !!MT.on, MKINDS = MT.kinds || [], MLOOK = MT.look || {};
+  var mtCards = {}, mtSubbed = false, mtEditing = false, mtKind = '', mtFilter = null, mtFormFor = '', mtSendT = null, mtT = null, mtSig = '', mtMySig = '', mtDelT = null;
 
   // ================= step 1: check-in =================
   var box = $('roles');
@@ -624,7 +611,7 @@ button.pgi:active{background:#171716}
     $('tab-react').setAttribute('aria-selected', tab === 'react' ? 'true' : 'false');
     $('tab-ask').setAttribute('aria-selected', tab === 'ask' ? 'true' : 'false');
     $('tab-prog').setAttribute('aria-selected', tab === 'prog' ? 'true' : 'false');
-    renderNw();
+    renderMeet();
     renderProg();
     renderQs();
     renderPoll();
@@ -654,7 +641,7 @@ button.pgi:active{background:#171716}
     if (st.sent && round.id !== null && round.at > (st.ra || 0) && round.id !== st.round) {
       clearTimeout(timer); clearTimeout(qtimer); attempt = 0;
       st = fresh(); save(); pick = ''; net = ''; stats = null; justDone = false; tab = 'react';
-      nwEdit = false; ns = null; nwFormFor = '';
+      mtCards = {}; mtEditing = false; mtKind = ''; mtFilter = null; mtFormFor = ''; mtSig = ''; mtMySig = ''; clearTimeout(mtSendT);
       $('qtext').value = ''; qInput();
       sheetOpen = false; vpick = []; pOpen = '';
       show('ask');
@@ -687,8 +674,7 @@ button.pgi:active{background:#171716}
     else if (t === C.base + '/qw') onQW(text);
     else if (t === C.base + '/an') onAn(text, kept);
     else if (t === C.base + '/foto') onFoto(text);
-    else if (t === C.base + '/ns') onNs(text);
-    else if (t === C.base + '/nm/' + st.id) onNm(text);
+    else if (t.indexOf(C.base + '/mc/') === 0) onMc(t.slice(C.base.length + 4), text);
   }
 
   // ================= the quiz "Render or photo?" =================
@@ -914,7 +900,7 @@ button.pgi:active{background:#171716}
     clearTimeout(liveT);
     var url = C.brokers[liveIdx % C.brokers.length], c, was = false;
     c = live = new TasMQ(url, {
-      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/team', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); nwSubs(c); conn(); quizSend(); gameFlush(true); pickUi(); if (nw()) { nwSentAt = 0; nwSend(); } },
+      onConnect: function () { was = true; liveWait = 1500; c.subscribe(C.base + '/r'); c.subscribe(C.base + '/s'); c.subscribe(C.base + '/now', 1); c.subscribe(C.base + '/pr'); c.subscribe(C.base + '/cfg', 1); c.subscribe(C.base + '/game', 1); c.subscribe(C.base + '/gs'); c.subscribe(C.base + '/pick', 1); c.subscribe(C.base + '/team', 1); c.subscribe(C.base + '/who', 1); c.subscribe(C.base + '/quiz', 1); c.subscribe(C.base + '/qw', 1); c.subscribe(C.base + '/an', 1); if (PH) c.subscribe(C.base + '/foto'); mtSubs(c); conn(); quizSend(); gameFlush(true); pickUi(); if (st.mc && st.mc.pend) mtPut(); },
       onMessage: onMsg,
       onClose: function () {
         if (live !== c) return;
@@ -1465,174 +1451,180 @@ button.pgi:active{background:#171716}
   })();
   document.addEventListener('visibilitychange', function () { if (!document.hidden && tab === 'ph') phOpen(); });
 
-  // ================= networking (tab "Meet"; 1.12) =================
-  // The guest gives a first name and what they look for; this phone keeps a message nw/<phone> on the servers and says
-  // "I am here" every 15 s while the page is open and it is waiting or has a match. The screen page makes the pairs
-  // (hub.js) and answers on nm/<phone>: the pair, its number, the other one's name, role and wish. Both phones turn the
-  // pair's colour with the number big. "We met" counts the pair; "Another match" lets it go (the two are not paired again).
-  // st.nw: {on, n: name, w: wish, phase: wait | pair | met, cur: the match {p, k, n, r, w}, last: the one met,
-  //         m: the last pair met, x: the last pair left, note, pend: until when a tap is repeated to the screen}
-  function nw() { return NWON && st.sent && st.nw && st.nw.on ? st.nw : null; }
-  function nwWant(k) { for (var i = 0; i < NWANTS.length; i++) if (NWANTS[i][0] === k) return NWANTS[i]; return ['', '', '']; }
-  // a first name: letters, digits, spaces and . , ' - only (the same rule as on the screen's side), at most 20
-  var NWBAD = null; try { NWBAD = new RegExp("[^\\p{L}\\p{N} .,'’()\\-]", 'gu'); } catch (e) { NWBAD = /[^A-Za-z0-9\u00C0-\u024F\u0400-\u04FF .,'’()\-]/g; }
-  function nwClean(v) { v = String(v || ''); return (v.normalize ? v.normalize('NFC') : v).replace(NWBAD, ' ').replace(/\s+/g, ' ').trim().slice(0, 20); }
-  function nwMsg() {
-    var n = st.nw, m = { n: n.n, w: n.w, r: st.role, t: (nwT = Math.max(Date.now(), nwT + 1)), g: st.round };
-    if (n.phase !== 'wait' && n.phase !== 'pair') m.i = 1;          // not looking now
-    if (n.phase === 'pair' && n.cur) m.a = n.cur.p;                 // this phone shows that match
-    if (n.m) m.m = n.m;
-    if (n.x) m.x = n.x;
-    return JSON.stringify(m);
+  // ================= Meet (tab "Meet"; 1.12, 12:20): a board of cards — jobs and clients =================
+  // A guest chooses what they look for (config.js → meet.kinds), writes a few words about themselves and the work and, if
+  // they like, a contact. The card is kept on every server (mc/<phone>, like the check-in) and every phone with the tab
+  // open sees the others' cards — those who hire see who looks for work first, and the other way round (meet.look). Only
+  // the phones: no screen, no host, nobody waits for anybody. A card belongs to the round: Reset clears it.
+  // st.mc: the own card {k, n, a, c, pend} (pend: not on the servers yet — sent again until it is; k '' = being removed)
+  var MTCOL = { hire: '#f0703f', job: '#7ea6ff', client: '#3cc98f' };
+  function mtK(k) { for (var i = 0; i < MKINDS.length; i++) if (MKINDS[i][0] === k) return MKINDS[i]; return null; }
+  function mtTopic(id) { return C.base + '/mc/' + id; }
+  var MTBAD = /[\u0000-\u0009\u000B-\u001F\u007F​-‏‪-‮⁦-⁩]/g;
+  function mtText(v, max) {                            // a few lines of text: no control characters, at most two empty lines
+    v = String(v || ''); if (v.normalize) v = v.normalize('NFC');
+    v = v.replace(/\r\n?/g, '\n').replace(MTBAD, ' ').split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).join('\n');
+    return v.replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
   }
-  function nwSend() {
-    if (!nw()) return;
-    if (!live || !live.ok) { openLive(); return; }                  // sent as soon as the connection is there (see onConnect)
-    nwSentAt = Date.now();
-    live.publish(C.base + '/nw/' + st.id, nwMsg(), { qos: 1, retain: true }).catch(function () { nwSentAt = 0; });
+  function mtLine(v, max) { return mtText(v, max * 2).replace(/\s+/g, ' ').trim().slice(0, max); }
+  function mtMine() { return st.sent && st.mc && st.mc.k ? st.mc : null; }
+  function mtMsg() { var m = st.mc; return JSON.stringify({ g: st.round, t: Date.now(), k: m.k, n: m.n, a: m.a, c: m.c || undefined, r: st.role }); }
+  // the own card to every server, kept (or '' to take it away); with no connection: again in a moment, until it is there
+  function mtPut() {
+    clearTimeout(mtSendT);
+    var mine = st; if (!st.mc) return;
+    st.mc.pend = 1; save();
+    sendKept(mtTopic(st.id), function () { return st.mc && st.mc.k ? mtMsg() : ''; }).then(function () {
+      if (st !== mine || !st.mc) return;
+      if (st.mc.k) st.mc.pend = 0; else st.mc = null;
+      save(); mtMySig = ''; render();
+    }, function () { if (st !== mine) return; mtSendT = setTimeout(mtPut, 6000); mtMySig = ''; render(); });
   }
-  function nwSubs(c) { if (nw() && c && c.ok) { c.subscribe(C.base + '/nm/' + st.id, 1); c.subscribe(C.base + '/ns', 1); } }
-  setInterval(function () {
-    var n = nw(); if (!n || document.hidden) return;
-    // "I am here" while waiting, and with a match until the screen knows both phones show it (after that the pair stays
-    // whatever the phones do: no more signs needed); a tap not confirmed yet is repeated
-    var active = n.phase === 'wait' || (n.phase === 'pair' && n.cur && !n.cur.ok) || (n.pend && Date.now() < n.pend);
-    if (active && Date.now() - nwSentAt >= 15000) nwSend();
-  }, 3000);
-  function onNs(text) {
-    var d = json(text);
-    ns = d && String(d.g) === st.round ? { j: Math.max(0, d.j | 0) } : null;
-    if (tab === 'nw') renderNw();
+  // the others' cards come only once the tab has been opened (a phone that never opens it gets nothing)
+  function mtSubs(c) { if (MTON && mtSubbed && c && c.ok) c.subscribe(C.base + '/mc/+', 1); }
+  function mtOpen() { if (!MTON || mtSubbed) return; mtSubbed = true; if (live && live.ok) mtSubs(live); else openLive(); }
+  function onMc(id, text) {
+    if (!/^[a-z0-9]{12,40}$/.test(id)) return;
+    if (!text) { if (mtCards[id]) { delete mtCards[id]; mtSoon(); } return; }
+    var d = json(text); if (!d || !st.sent || String(d.g) !== st.round || !mtK(d.k)) return;
+    var n = mtLine(d.n, 30), a = mtText(d.a, 280); if (!n || !a) return;
+    var old = mtCards[id], t = +d.t || 0; if (old && old.t > t) return;   // an older copy (it came through the other server)
+    if (!old && Object.keys(mtCards).length >= 1500) return;              // far more than a hall: somebody's script
+    mtCards[id] = { k: d.k, n: n, a: a, c: mtLine(d.c, 40), r: String(d.r || ''), t: t };
+    mtSoon();
   }
-  function onNm(text) {
-    var n = nw(); if (!n || !text) return;
-    var d = json(text); if (!d || String(d.g) !== st.round || typeof d.p !== 'string' || !d.p) return;
-    if (d.st === 'on') {
-      if (d.p === n.x || d.p === n.m) return;                       // a match this phone has already left, or met
-      var isNew = !n.cur || n.cur.p !== d.p;
-      n.cur = { p: d.p, k: Math.max(1, d.k | 0), n: nwClean(d.n), r: String(d.r || ''), w: String(d.w || ''), ok: d.ok ? 1 : 0 };   // ok: the screen knows both phones show it
-      n.phase = 'pair'; n.note = '';
-      if (isNew) { nwEdit = false; vibe(); if (view === 'remote' && !sheetOpen) { tab = 'nw'; window.scrollTo(0, 0); } }
-      save(); if (isNew) nwSend(); render();                         // "this phone shows it" — said once (and with every sign after)
-    } else if (d.st === 'met') {
-      if (n.phase === 'pair' && n.cur && n.cur.p === d.p) { n.last = n.cur; n.cur = null; n.phase = 'met'; n.m = d.p; n.pend = 0; vibe(); save(); nwSend(); render(); }
-      else if (n.m === d.p && n.pend) { n.pend = 0; save(); }       // this phone's own "We met" has arrived
-    } else if (d.st === 'off') {
-      if (n.phase === 'pair' && n.cur && n.cur.p === d.p) { n.cur = null; n.phase = 'wait'; n.note = d.y === 'skip' ? 'skip' : d.y === 'gone' ? 'gone' : ''; save(); nwSend(); render(); }
-      else if (n.x === d.p && n.pend) { n.pend = 0; save(); }       // this phone's own "Another match" has arrived
+  function mtSoon() { if (!mtT) mtT = setTimeout(function () { mtT = null; if (tab === 'nw') renderMeet(); }, 150); }
+  // a contact as a button: @name or t.me/name → Telegram, a number → a call; anything else is shown as it is
+  function mtLink(c) {
+    var m = /^(?:https?:\/\/)?(?:t\.me\/|telegram\.me\/)@?([A-Za-z][A-Za-z0-9_]{3,31})\/?$/.exec(c) || /^@([A-Za-z][A-Za-z0-9_]{3,31})$/.exec(c);
+    if (m) return { u: 'https://t.me/' + m[1], t: 'Написать в Telegram · @' + m[1], tg: true };
+    var d = c.replace(/[\s().\-]/g, '');
+    if (/^\+?\d{7,15}$/.test(d)) return { u: 'tel:' + d, t: 'Позвонить · ' + c };
+    return null;
+  }
+  function mtCardEl(c, me) {
+    var k = mtK(c.k) || ['', '', '', '', ''], box = document.createElement('div');
+    box.className = 'mcard' + (me ? ' mown' : ''); box.style.setProperty('--kc', MTCOL[c.k] || '#8b8b87');
+    function line(cls, txt) { var e = document.createElement('p'); e.className = cls; e.textContent = txt; box.appendChild(e); return e; }
+    line('tg', k[1] + ' · ' + k[2]);
+    line('n', c.n);
+    var rn = name(c.r); if (rn) line('r', rn);
+    line('a', c.a);
+    if (c.c) {
+      var L = mtLink(c.c);
+      if (L) { var a = document.createElement('a'); a.className = 'ct'; a.href = L.u; a.textContent = L.t; if (L.tg) { a.target = '_blank'; a.rel = 'noopener'; } box.appendChild(a); }
+      else { var p = line('ctp', ''); var sp = document.createElement('span'); sp.textContent = 'Контакт · Contact: '; p.appendChild(sp); p.appendChild(document.createTextNode(c.c)); }
     }
+    return box;
   }
-  var nwBuilt = false;
-  function renderNw() {
-    $('tab-nw').hidden = !NWON;
-    $('tabs').classList.toggle('t5', NWON && PH);
-    if (!NWON) { $('pane-nw').hidden = true; $('nwPair').hidden = true; return; }
-    var n = nw(), ph = n ? n.phase : '', form = !n || nwEdit;
-    $('tab-nw').setAttribute('aria-selected', tab === 'nw' ? 'true' : 'false');
-    $('pane-nw').hidden = tab !== 'nw';
-    $('nwBadge').hidden = !(n && ph === 'pair' && tab !== 'nw');
-    var pairOn = view === 'remote' && tab === 'nw' && !form && ph === 'pair' && !!n.cur;
-    $('nwPair').hidden = !pairOn;
-    nwAwake(pairOn);
-    if (tab !== 'nw') return;
-    if (!nwBuilt) {
-      nwBuilt = true;
-      NWANTS.forEach(function (w) {
-        var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('role', 'radio'); b.setAttribute('data-w', w[0]);
-        b.appendChild(document.createTextNode(w[1])); var sm = document.createElement('small'); sm.lang = 'en'; sm.textContent = w[2]; b.appendChild(sm);
-        b.addEventListener('click', function () { nwPick = w[0]; renderNw(); });
-        $('nwWants').appendChild(b);
-      });
-    }
-    $('nwForm').hidden = !form; $('nwWait').hidden = form || ph !== 'wait'; $('nwMet').hidden = form || ph !== 'met';
-    if (form) {
-      var key = st.id + '|' + (n ? 'edit' : 'new');                 // filled in once when the form opens, not while typing
-      if (nwFormFor !== key) { nwFormFor = key; $('nwName').value = st.nw && st.nw.n ? st.nw.n : ''; nwPick = st.nw && st.nw.w ? st.nw.w : ''; }
-      $('nwWants').querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-w') === nwPick ? 'true' : 'false'); });
-      $('nwRole').textContent = name(st.role);
-      $('nwGo').disabled = !nwClean($('nwName').value) || !nwPick;
-      $('nwGoT').textContent = n ? 'Сохранить · Save' : 'Участвую · I’m in';
-      $('nwFormB').hidden = !n;
+  function mtKindButtons(boxId, sel, pick) {
+    var box = $(boxId); if (box.childNodes.length) {
+      box.querySelectorAll('button').forEach(function (b) { if (sel !== null) b.setAttribute('aria-checked', b.getAttribute('data-k') === sel ? 'true' : 'false'); });
       return;
     }
-    nwFormFor = '';
-    var mine = nwWant(n.w);
-    if (ph === 'wait') {
-      var note = $('nwNote'), nt = n.note === 'skip' ? ['Твоя пара пошла дальше. Ищем другую.', 'Your match went on. Looking for another.']
-        : n.note === 'gone' ? ['Твоя пара сейчас не на связи. Ищем другую.', 'Your match is not here now. Looking for another.'] : null;
-      note.hidden = !nt;
-      if (nt && note.getAttribute('data-k') !== n.note) { note.setAttribute('data-k', n.note); note.textContent = nt[0]; var e1 = document.createElement('span'); e1.lang = 'en'; e1.textContent = nt[1]; note.appendChild(e1); }
-      var j = ns ? ns.j : 0, online = !!(live && live.ok);
-      setTwo($('nwIn'), !online ? ['Нет связи. Как только появится — продолжим.', 'No connection. It goes on as soon as it is back.']
-        : j > 1 ? ['Сейчас участвуют: ' + j + '. Телефон завибрирует, когда пара найдётся.', 'In now: ' + j + '. Your phone buzzes when the match is found.']
-        : ['Ты пока первый. Позови соседа — пара найдётся сразу.', 'You are the first so far. Tell your neighbour — the match comes at once.']);
-      $('nwMeN').textContent = n.n;
-      $('nwMeS').textContent = name(st.role) + ' · ищу: ' + mine[1].toLowerCase() + ' · looking for: ' + mine[2].toLowerCase();
-    } else if (ph === 'met') {
-      var L = n.last || { n: '', r: '', w: '' }, lw = nwWant(L.w);
-      $('nwMetN').textContent = L.n || '—';
-      $('nwMetS').textContent = name(L.r) + (lw[1] ? ' · ищет: ' + lw[1].toLowerCase() + ' · looking for: ' + lw[2].toLowerCase() : '');
-    }
-    if (pairOn) {
-      var c = n.cur, col = NCOLS[(c.k - 1) % NCOLS.length] || ['', '#2f7cf6'], pw = nwWant(c.w), box = $('nwPair');
-      box.style.setProperty('--pc', col[1]); box.classList.toggle('dk', /^(yellow)$/i.test(col[0]));
-      $('nwNum').textContent = c.k; $('nwCol').textContent = col[0] + ' ' + c.k;
-      $('nwPN').textContent = c.n;
-      $('nwPS').textContent = name(c.r) + (pw[1] ? ' · ищет: ' + pw[1].toLowerCase() : '');
-      $('nwPE').textContent = pw[2] ? 'looking for: ' + pw[2].toLowerCase() : '';
-    }
+    MKINDS.forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('data-k', k[0]); b.style.setProperty('--kc', MTCOL[k[0]] || '#8b8b87');
+      if (sel !== null) { b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); }
+      b.appendChild(document.createTextNode(k[1])); var sm = document.createElement('small'); sm.lang = 'en'; sm.textContent = k[2]; b.appendChild(sm);
+      b.addEventListener('click', function () { pick(k[0]); });
+      box.appendChild(b);
+    });
+    if (sel !== null) mtKindButtons(boxId, sel, pick);
   }
-  // while the match is on the phone its screen does not go dark by itself (it is held up for the other one to see);
-  // where the browser cannot do that, nothing happens
-  var nwWL = null, nwWLwant = false;
-  function nwAwake(on) {
-    if (on === nwWLwant) return;
-    nwWLwant = on;
-    try {
-      if (on && navigator.wakeLock && !document.hidden) navigator.wakeLock.request('screen').then(function (l) { if (nwWLwant) nwWL = l; else l.release().catch(function () {}); }, function () {});
-      else if (!on && nwWL) { nwWL.release().catch(function () {}); nwWL = null; }
-    } catch (e) {}
+  function mtFormOk() { return !!(mtKind && mtLine($('mtName').value, 30) && mtText($('mtAbout').value, 280)); }
+  function mtFormUi() {
+    var a = $('mtAbout'), k = mtK(mtKind);
+    a.placeholder = k ? k[5] : '';
+    $('mtCount').textContent = a.value.length + ' / 280';
+    $('mtGo').disabled = !mtFormOk();
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && nwWLwant) { nwWLwant = false; nwAwake(true); } });
+  function renderMeet() {
+    $('tab-nw').hidden = !MTON;
+    $('tabs').classList.toggle('t5', MTON && PH);
+    if (!MTON) { $('pane-nw').hidden = true; return; }
+    $('tab-nw').setAttribute('aria-selected', tab === 'nw' ? 'true' : 'false');
+    $('pane-nw').hidden = tab !== 'nw';
+    if (tab !== 'nw') return;
+    mtOpen();
+    var mine = mtMine(), form = mtEditing || (!mine && !!mtKind);
+    $('mtStart').hidden = !!mine || form;
+    $('mtForm').hidden = !form;
+    $('mtMine').hidden = !mine || form;
+    $('mtBoard').hidden = form;
+    mtKindButtons('mtKinds', null, function (k) { mtKind = k; mtEditing = false; mtFormFor = ''; render(); window.scrollTo(0, 0); setTimeout(function () { try { $('mtName').focus(); } catch (e) {} }, 60); });
+    if (form) {
+      var key = st.id + '|' + (mine ? 'edit' : 'new');           // filled in once when the form opens, not while typing
+      if (mtFormFor !== key) {
+        mtFormFor = key;
+        if (mine) { mtKind = mine.k; $('mtName').value = mine.n; $('mtAbout').value = mine.a; $('mtContact').value = mine.c || ''; }
+        else { var was = st.mcLast || {}; $('mtName').value = was.n || ''; $('mtAbout').value = was.k === mtKind ? was.a || '' : ''; $('mtContact').value = was.c || ''; }
+      }
+      mtKindButtons('mtFKinds', mtKind, function (k) { mtKind = k; mtKindButtons('mtFKinds', mtKind, null); mtFormUi(); });
+      $('mtGoT').textContent = mine ? 'Сохранить · Save' : 'Разместить · Post';
+      mtFormUi();
+      return;
+    }
+    mtFormFor = '';
+    if (mine) {
+      var me = { k: mine.k, n: mine.n, a: mine.a, c: mine.c, r: st.role }, ms = JSON.stringify(me);
+      if (ms !== mtMySig) { mtMySig = ms; $('mtMyCard').innerHTML = ''; $('mtMyCard').appendChild(mtCardEl(me, true)); }
+      var note = $('mtNote'), off = !!mine.pend;
+      note.hidden = !off;
+      if (off) setTwo(note, live && live.ok ? ['Отправляем карточку…', 'Sending your card…'] : ['Нет связи. Карточка уйдёт, как только связь появится.', 'No connection. Your card goes as soon as it is back.']);
+    }
+    // ---- the board: the others' cards, newest first
+    var list = [], cnt = { '': 0 }, id;
+    MKINDS.forEach(function (k) { cnt[k[0]] = 0; });
+    for (id in mtCards) { if (id === st.id) continue; var c = mtCards[id]; cnt[''] += 1; cnt[c.k] = (cnt[c.k] || 0) + 1; list.push(c); }
+    var f = mtFilter !== null ? mtFilter : mine ? (MLOOK[mine.k] || '') : '';
+    var fbox = $('mtFilter');
+    if (!fbox.childNodes.length) {
+      [['', 'Все', 'All']].concat(MKINDS.map(function (k) { return [k[0], k[3], k[4]]; })).forEach(function (x) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('role', 'radio'); b.setAttribute('data-f', x[0]);
+        b.appendChild(document.createTextNode(x[1] + ' · ' + x[2])); b.appendChild(document.createElement('b'));
+        b.addEventListener('click', function () { mtFilter = x[0]; renderMeet(); });
+        fbox.appendChild(b);
+      });
+    }
+    fbox.querySelectorAll('.chip').forEach(function (b) { var k = b.getAttribute('data-f'); b.setAttribute('aria-checked', k === f ? 'true' : 'false'); b.querySelector('b').textContent = String(cnt[k] || 0); });
+    list = list.filter(function (c) { return !f || c.k === f; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 300);
+    var sig = JSON.stringify([f, list.map(function (c) { return [c.k, c.n, c.a, c.c, c.r, c.t]; })]);
+    if (sig !== mtSig) {
+      mtSig = sig; var box = $('mtList'); box.innerHTML = '';
+      list.forEach(function (c) { box.appendChild(mtCardEl(c, false)); });
+    }
+    var em = $('mtEmpty');
+    em.hidden = list.length > 0;
+    if (!list.length) setTwo(em, !(live && live.ok) && !cnt[''] ? ['Нет связи — карточки появятся, как только она будет.', 'No connection: the cards come as soon as it is back.']
+      : f ? ['Здесь пока пусто. Загляни чуть позже — карточки появляются в течение дня.', 'Nothing here yet. Look again later: cards come in all day.']
+      : ['Пока никто не разместил карточку. Будь первым!', 'Nobody has posted a card yet. Be the first!']);
+  }
   function setTwo(el, t) {                              // Russian, and English small under it
     var k = t[0] + '|' + t[1]; if (el.getAttribute('data-k') === k) return;
     el.setAttribute('data-k', k); el.textContent = t[0];
     var e = document.createElement('span'); e.lang = 'en'; e.textContent = t[1]; el.appendChild(e);
   }
-  $('nwName').addEventListener('input', function () { $('nwGo').disabled = !nwClean($('nwName').value) || !nwPick; });
-  $('nwName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); try { $('nwName').blur(); } catch (x) {} } });
-  $('nwGo').addEventListener('click', function () {
-    var nm = nwClean($('nwName').value);
-    if (!NWON || !st.sent || !nm || !nwPick) return;
-    if (st.nw && st.nw.on) { st.nw.n = nm; st.nw.w = nwPick; }      // edited: the match (if any) stays
-    else st.nw = { on: true, n: nm, w: nwPick, phase: 'wait', cur: null, last: null, m: '', x: '', note: '', pend: 0 };
-    nwEdit = false; save();
-    nwSubs(live); nwSend();
-    setTimeout(function () { if (nw()) nwSend(); }, 4000);          // once more: a screen that has just opened hears it too
-    render(); window.scrollTo(0, 0);
+  $('mtName').addEventListener('input', mtFormUi);
+  $('mtAbout').addEventListener('input', mtFormUi);
+  $('mtName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); try { $('mtAbout').focus(); } catch (x) {} } });
+  $('mtContact').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); try { $('mtContact').blur(); } catch (x) {} } });
+  $('mtGo').addEventListener('click', function () {
+    if (!MTON || !st.sent || !mtFormOk()) return;
+    st.mc = { k: mtKind, n: mtLine($('mtName').value, 30), a: mtText($('mtAbout').value, 280), c: mtLine($('mtContact').value, 40), pend: 1 };
+    st.mcLast = { k: st.mc.k, n: st.mc.n, a: st.mc.a, c: st.mc.c };
+    mtCards[st.id] = { k: st.mc.k, n: st.mc.n, a: st.mc.a, c: st.mc.c, r: st.role, t: Date.now() };
+    mtEditing = false; mtKind = ''; mtFilter = null; mtMySig = ''; save();
+    mtPut(); render(); window.scrollTo(0, 0);
   });
-  $('nwCancel').addEventListener('click', function () { nwEdit = false; render(); });
-  $('nwEdit').addEventListener('click', function () { nwEdit = true; nwFormFor = ''; render(); window.scrollTo(0, 0); });
-  function nwLeave() {
-    if (!st.nw) return;
-    if (live && live.ok) live.publish(C.base + '/nw/' + st.id, '', { qos: 1, retain: true }).catch(function () {});
-    st.nw = { on: false, n: st.nw.n, w: st.nw.w }; nwEdit = false; nwFormFor = ''; save(); render();
-  }
-  $('nwLeave').addEventListener('click', nwLeave);
-  $('nwLeave2').addEventListener('click', nwLeave);
-  $('nwMetB').addEventListener('click', function () {
-    var n = nw(); if (!n || n.phase !== 'pair' || !n.cur) return;
-    n.m = n.cur.p; n.last = n.cur; n.cur = null; n.phase = 'met'; n.pend = Date.now() + 60000;
-    save(); nwSend(); render();
-  });
-  $('nwSkip').addEventListener('click', function () {
-    var n = nw(); if (!n || n.phase !== 'pair' || !n.cur) return;
-    n.x = n.cur.p; n.cur = null; n.phase = 'wait'; n.note = ''; n.pend = Date.now() + 60000;
-    save(); nwSend(); render();
-  });
-  $('nwMore').addEventListener('click', function () {
-    var n = nw(); if (!n) return;
-    n.phase = 'wait'; n.note = ''; save(); nwSend(); render();
+  $('mtBack').addEventListener('click', function () { mtEditing = false; mtKind = ''; render(); window.scrollTo(0, 0); });
+  $('mtEdit').addEventListener('click', function () { mtEditing = true; mtFormFor = ''; render(); window.scrollTo(0, 0); });
+  $('mtDel').addEventListener('click', function () {
+    var b = $('mtDel');
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Точно убрать? · Sure?'; mtDelT = setTimeout(function () { b.classList.remove('sure'); b.textContent = 'Убрать · Remove'; }, 4000); return; }
+    clearTimeout(mtDelT); b.classList.remove('sure'); b.textContent = 'Убрать · Remove';
+    if (!st.mc) return;
+    st.mc = { k: '', pend: 1 }; delete mtCards[st.id]; mtFilter = null; save();
+    mtPut(); render();
   });
 
   $('tab-react').addEventListener('click', function () { tab = 'react'; justDone = false; pOpen = ''; render(); });

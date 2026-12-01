@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'e3ea233c20';</script>
+<script>window.TAS3D_BUILD = 'dea8312c0c';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -562,9 +562,9 @@ h2.sec{margin-top:30px;font-size:22px}
 
   <p class="foot"><button type="button" class="btn" id="logout">Log out</button></p>
 </main>
-<script src="../assets/config.js?v=c7dadeeb"></script>
+<script src="../assets/config.js?v=99f8ad1c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
-<script src="../assets/hub.js?v=44c4d180"></script>
+<script src="../assets/hub.js?v=25e934c1"></script>
 <script src="../assets/deck.js?v=8ddcf697"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
@@ -626,7 +626,7 @@ h2.sec{margin-top:30px;font-size:22px}
         ['Photos of the day', finPh > 0 ? fnum(finPh) : '', PH ? (finPh < 0 ? '…' : 'none yet') : 'off'],
         ['Countries and cities', d.places ? fnum(d.places.n) : '', 'after the poll “Откуда вы?”'],
         ['Render game', d.gm ? d.gm.np + (d.gm.np === 1 ? ' person' : ' people') + ' · ' + Math.floor(Math.round(d.gm.ms / 1000) / 60) + ':' + ('0' + Math.round(d.gm.ms / 1000) % 60).slice(-2) : '', 'not played'],
-        ['Networking', d.nw ? d.nw.m + (d.nw.m === 1 ? ' pair met' : ' pairs met') + ' · ' + d.nw.p + ' matched' : '', 'nobody yet']
+        ['Meet', d.meet ? d.meet.n + (d.meet.n === 1 ? ' card' : ' cards') + ((C.meet && C.meet.kinds) || []).map(function (k) { return d.meet.by[k[0]] ? ' · ' + d.meet.by[k[0]] + ' ' + k[4].toLowerCase() : ''; }).join('') : '', 'no cards yet']
       ];
       var sig = JSON.stringify(rows), box = $('fStats');
       if (box.getAttribute('data-s') !== sig) {

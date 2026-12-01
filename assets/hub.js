@@ -180,6 +180,7 @@
       if (opt.screen && S.game.id && S.game.st !== 'off') c.subscribe(B + '/gt/' + S.game.id + '/+');
       if (S.now && S.now.k === 'poll') c.subscribe(B + '/v/' + S.now.id + '/+', 1);
       c.subscribe(B + '/day', 1);
+      if (MT_ON) c.subscribe(B + '/mc/+', 1);              // Meet: the guests' cards (counted for Final; cleared on Reset)
       if (NW_ON) { c.subscribe(B + '/nc'); c.subscribe(B + '/nw/+', 1); c.subscribe(B + '/nm/+', 1); }
     }
     C.brokers.forEach(function (url) {
@@ -284,6 +285,7 @@
       if (t === B + '/nc') return onNc(x);
       if (t.indexOf(B + '/nw/') === 0) return onNw(t.slice(B.length + 4), x);
       if (t.indexOf(B + '/nm/') === 0) return onNm(t.slice(B.length + 4), x);
+      if (t.indexOf(B + '/mc/') === 0) return onMc(t.slice(B.length + 4), x);
       if (t === B + '/pick') return onPick(x);
       if (t === B + '/team') return onTeam(x);
       if (t === B + '/who') return onWho(x);
@@ -913,6 +915,23 @@
     }
     function dayGame(np, ms) { S.day.gm = { np: np, ms: ms || 0, at: Date.now() }; daySave(); }
 
+    // ================= Meet: the guests' cards (1.12, 12:20; the phones do everything, see hi/index.html) =================
+    // Here only: how many cards of each kind there are in this round (Final), and on Reset the host clears them from the
+    // servers. A card left from an older round (a rehearsal) is cleared by the host panel when it sees it.
+    var MT_ON = !!(C.meet && C.meet.on), MT_KINDS = {};
+    ((C.meet && C.meet.kinds) || []).forEach(function (k) { MT_KINDS[k[0]] = 1; });
+    S.mc = {};
+    function onMc(id, x) {
+      if (!/^[a-z0-9]{12,40}$/.test(id)) return;
+      if (!x) { if (S.mc[id]) { delete S.mc[id]; changed(); } return; }
+      var d = json(x); if (!d || !MT_KINDS[d.k]) return;
+      var g = d.g == null ? '0' : String(d.g), t = +d.t || 0;
+      if (g !== S.db.round && !opt.screen && S.db.at > 0 && t < S.db.at - 600000) { pub(B + '/mc/' + id, '', { qos: 1, retain: true }); return; }
+      if (!S.mc[id] && Object.keys(S.mc).length >= 3000) return;
+      S.mc[id] = { k: d.k, g: g };
+      changed();
+    }
+
     // ================= networking: the screen makes the pairs by itself =================
     // (1.12, the organizer: "networking only on the guests' phones, the host checks nothing".) A guest's phone keeps a
     // message nw/<phone> (first name, what they look for, role) and says "I am here" every 15 s while its page is open.
@@ -1135,6 +1154,7 @@
         S.db = { seen: {}, round: rid(), at: Date.now() };
         S.qs = {}; S.done = {}; S.votes = {}; S.ph = {};
         dayRound(); pub(B + '/day', '', { qos: 1, retain: true }); pub(B + '/ns', '', { qos: 1, retain: true });   // the day in numbers, the networking
+        Object.keys(S.mc).forEach(function (id) { pub(B + '/mc/' + id, '', { qos: 1, retain: true }); }); S.mc = {};   // Meet: every card goes
         pub(B + '/ph', JSON.stringify({ g: S.db.round, polls: [] }), { qos: 1, retain: true });
         links.forEach(function (L) { if (L.c && L.c.ok) pushRound(L); });
         pub(B + '/show', '', { qos: 1, retain: true }); S.show = '';
@@ -1367,10 +1387,12 @@
         if (names.length + typed > 0) places = { n: names.length + typed, names: names, typed: typed };
       }
     });
+    // Meet: the cards of this round, by kind
+    var meet = { n: 0, by: {} }; for (k in (S.mc || {})) { var mc = S.mc[k]; if (S.db && mc.g === S.db.round) { meet.n++; meet.by[mc.k] = (meet.by[mc.k] || 0) + 1; } }
     var round = S.db ? S.db.round : '', q = Math.max(D.q || 0, Object.keys(S.qs || {}).filter(function (id) { return S.qs[id].g === round; }).length);
     return { guests: S.total || 0, roles: C.roles.map(function (r) { return [r[0], r[1], (S.counts || {})[r[0]] || 0]; }),
       rx: rx, rxTop: top, polls: polls.length, votes: votes, q: q, places: places,
-      gm: D.gm && D.gm.np > 0 ? { np: D.gm.np, ms: D.gm.ms } : null, nw: D.nw && D.nw.p > 0 ? { p: D.nw.p, m: D.nw.m } : null };
+      gm: D.gm && D.gm.np > 0 ? { np: D.gm.np, ms: D.gm.ms } : null, nw: D.nw && D.nw.p > 0 ? { p: D.nw.p, m: D.nw.m } : null, meet: meet.n ? meet : null };
   };
 
 })();
