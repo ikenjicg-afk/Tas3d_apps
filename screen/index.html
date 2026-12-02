@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '8740bbbb4a';</script>
+<script>window.TAS3D_BUILD = 'e86390cc10';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Screen — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -672,8 +672,8 @@ html.pv .ctl,html.pv .setp{display:none!important}
 <script src="../assets/config.js?v=2cb90a4c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/hub.js?v=25e934c1"></script>
-<script src="../assets/deck.js?v=1083c7c2"></script>
-<script src="../assets/slides.js?v=44345b33"></script>
+<script src="../assets/deck.js?v=3b157ef8"></script>
+<script src="../assets/slides.js?v=a9bb0cb9"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
 (function () {
@@ -1537,7 +1537,7 @@ html.pv .ctl,html.pv .setp{display:none!important}
     var wait = box.querySelector('.pvw');
     if (pvSlide.cur) { if (img.getAttribute('src') !== pvSlide.cur) img.setAttribute('src', pvSlide.cur); }
     img.style.visibility = pvSlide.cur ? '' : 'hidden';
-    wait.hidden = !!pvSlide.cur; wait.textContent = pvSlide.cur ? '' : 'Slide ' + (pvSlide.i + 1) + ' of ' + pvSlide.total;
+    wait.hidden = !!pvSlide.cur; wait.textContent = pvSlide.cur ? '' : pvSlide.bk ? 'Black screen (after slide ' + (pvSlide.i + 1) + ' of ' + pvSlide.total + ')' : 'Slide ' + (pvSlide.i + 1) + ' of ' + pvSlide.total;
     var it = pvSlide.it, v = pvSlide.v, tag = box.querySelector('.vt');
     tag.textContent = it && it.k === 'vid' ? 'Video' + (it.lp ? ' · loop' : '') + (v ? (v.play ? ' · playing' : v.end ? ' · ended' : ' · paused') : '') : '';
     tag.hidden = !tag.textContent;

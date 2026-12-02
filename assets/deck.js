@@ -154,9 +154,20 @@
     function alive(sn) { var x = S.screens[sn]; return !!(x && x.d.f && Date.now() - x.at < 30000); }
     // two screens open at once: this remote follows one of them, not each in turn. The one that is open now wins over one
     // that is gone; of two open ones, the one whose position was set last (pn), then the one that was opened last (st).
+    // the last position from each screen, per folder; the one followed is picked from them (pickPv) — again when the list
+    // of folders comes from another screen, or a screen comes or goes
+    var pvAll = {};
+    function pickPv(id) { var m = pvAll[id], best = null; for (var k in m) if (!best || newerPv(m[k], best)) best = m[k]; return best; }
+    function repickPv() { for (var id in pvAll) { var b = pickPv(id); if (b && b !== S.pv[id]) { S.pv[id] = b; changed(); } } }
     function newerPv(a, b) {
       if (!b) return true;
       if (a.sn === b.sn) return newer(a, b);
+      // two screens with other files in this folder (another number of slides): the one whose list of folders this remote
+      // shows, while it is open — its positions go with its list. Until 2.12 the list could come from one screen and the
+      // positions from the other: the arrows stopped at the list's number of slides and the previews did not come. (The
+      // same files on both: the rules below — the two screens follow each other anyway.)
+      var ls = S.list && S.list.sn;
+      if (ls && alive(ls) && (a.sn === ls) !== (b.sn === ls) && +a.total !== +b.total) return a.sn === ls;
       var la = alive(a.sn), lb = alive(b.sn);
       if (la !== lb) return la;
       var pa = +a.pn || 0, pb = +b.pn || 0;
@@ -212,7 +223,7 @@
         return changed();
       }
       if (t === B + '/scr') { S.scrAt = Date.now(); S.scrBuild = String(x || ''); return changed(); }
-      if (t.indexOf(B + '/pv/') === 0 && !x) { delete S.pv[t.slice(B.length + 4)]; return changed(); }
+      if (t.indexOf(B + '/pv/') === 0 && !x) { delete S.pv[t.slice(B.length + 4)]; delete pvAll[t.slice(B.length + 4)]; return changed(); }
       if (t !== B + '/sa' && lastRaw[t] === x) return;
       lastRaw[t] = x;
       box.open(t, x).then(function (d) {
@@ -223,7 +234,7 @@
           if (!Array.isArray(d.decks)) return;
           var cur = S.list;
           if (cur && d.sn !== cur.sn && alive(cur.sn) && !((+d.st || 0) > (+cur.st || 0))) return;
-          if (!cur || d.sn !== cur.sn || newer(d, cur)) { S.list = d; changed(); }
+          if (!cur || d.sn !== cur.sn || newer(d, cur)) { S.list = d; if (!cur || cur.sn !== d.sn) repickPv(); changed(); }
         }
         else if (t === B + '/sa' && typeof d.sn === 'string') {
           var now = Date.now();
@@ -237,6 +248,7 @@
             if (score > bestAt) { bestAt = score; best = x; }
           }
           if (best) { S.sa = best.d; S.saAt = best.at; }
+          repickPv();                                     // a screen came or went: whose positions to follow
           if (waitSn.length) sendWaiting();
           changed();
         }
@@ -245,7 +257,9 @@
           // a screen of an older version sends the pictures inside this message
           if (d.cur) keepPic(id, d.total, d.i, d.cur);
           if (d.nxt) keepPic(id, d.total, d.i + 1, d.nxt);
-          if (newerPv(d, S.pv[id])) { S.pv[id] = d; changed(); }
+          var m = pvAll[id] || (pvAll[id] = {});
+          if (typeof d.sn === 'string' && (!m[d.sn] || newer(d, m[d.sn]))) m[d.sn] = d;
+          var b = pickPv(id); if (b !== S.pv[id]) { S.pv[id] = b; changed(); }
         }
         else if (t === B + '/au') { if (newer(d, S.au)) { S.au = d; S.auAt = Date.now(); changed(); } }
         else if (t === B + '/tm') {
@@ -358,6 +372,8 @@
     '.dk-go{color:var(--mute);font-size:22px;padding:0 4px}' +
     '.dk-empty{margin-top:18px;color:var(--mute)}' +
     '.dk-back{margin-top:18px;padding:8px 0;background:none;border:0;color:var(--mute);font:inherit;font-size:15px;cursor:pointer}' +
+    '.dk-hd .dk-back{position:sticky;top:0;z-index:6;display:block;width:100%;min-height:52px;margin-top:10px;padding:12px 2px;text-align:left;background:var(--bg,#0e0e0e);color:var(--fg);font-size:17px;border-bottom:1px solid var(--rule,#333331);touch-action:manipulation}' +
+    '.dk-hd .dk-back2{position:static;margin-top:20px;border:1px solid var(--rule,#333331);text-align:center}' +
     '.dk-name{margin-top:6px;font-size:clamp(30px,8vw,46px);line-height:1;letter-spacing:-.015em;font-weight:400;overflow-wrap:anywhere}' +
     '.dk-on{margin-top:12px;padding:10px 12px;border:1px solid #2c2c2b;font-size:14px;line-height:1.35;color:var(--mute)}' +
     '.dk-on b{display:block;margin-bottom:2px;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--fg)}' +
@@ -367,6 +383,7 @@
     '.dk-pv{position:relative;margin-top:12px;aspect-ratio:16/9;background:#000;border:1px solid #262625;overflow:hidden}' +
     '.dk-pv img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .15s}' +
     '.dk-pv.wait img{opacity:.6}' +
+    '.dk-pv.blk{background:#000}.dk-pv.blk .ph{color:#d8d8d4}' +
     '.dk-pv .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;color:var(--mute);font-size:15px}' +
     '.dk-pv .tag{position:absolute;left:8px;bottom:8px;padding:3px 8px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}' +
     '.dk-pv .tag:empty{display:none}' +
@@ -376,7 +393,7 @@
     '.dk-ar{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '.dk-ar button{min-height:76px;border:0;background:#242423;color:var(--fg);font:inherit;font-size:34px;cursor:pointer;touch-action:manipulation}' +
     '.dk-ar button.nx{background:var(--fg);color:#0e0e0e}' +
-    '.dk-ar button:active{opacity:.75}.dk-ar button[disabled]{opacity:.3;cursor:default}' +
+    '.dk-ar button{transition:opacity .25s,transform .25s}.dk-ar button:active,.dk-ar button.hit{opacity:.6;transform:scale(.97);transition:none}.dk-ar button[disabled]{opacity:.3;cursor:default;transform:none}' +
     '.dk-vc{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
     '.dk-b{min-height:52px;padding:0 14px;border:0;background:#242423;color:var(--fg);font:inherit;font-size:14px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}' +
     '.dk-b.o{background:var(--orange);color:#fff}.dk-b.sm{min-height:40px;padding:0 12px;font-size:12px}.dk-b[disabled]{opacity:.35;cursor:default}' +
@@ -464,6 +481,19 @@
     if (!it) return '';
     return it.n + (it.k === 'pdf' && it.c > 1 ? ' · page ' + (it.p + 1) + ' of ' + it.c : it.k === 'vid' ? ' · video' : '');
   }
+  // the part of a folder that slide i is in: a PDF, a video, or pictures one after another — the same as the screen's
+  // (slides.js partOf). → on its last slide makes the screen black, ← on its first slide stays (2.12)
+  function partOf(d, i) {
+    var fs = d.files, k0 = -1;
+    for (var k = 0; k < fs.length; k++) if (fs[k].c && i >= fs[k].from && i < fs[k].from + fs[k].c) { k0 = k; break; }
+    if (k0 < 0) return [0, d.total - 1];
+    var f = fs[k0], a = f.from, b = f.from + f.c - 1, j, g;
+    if (f.k === 'img') {
+      for (j = k0 - 1; j >= 0; j--) { g = fs[j]; if (!g.c) continue; if (g.k !== 'img') break; a = g.from; }
+      for (j = k0 + 1; j < fs.length; j++) { g = fs[j]; if (!g.c) continue; if (g.k !== 'img') break; b = g.from + g.c - 1; }
+    }
+    return [a, b];
+  }
   // slide i of a folder → its file and the page in it (the same as the screen's "it"), from the list of files
   function itemAt(d, i) {
     if (!d || i < 0 || i >= d.total) return null;
@@ -506,7 +536,7 @@
     add(list, 'p', 'dk-h', 'lh', host ? 'Folders' : 'Choose your folder');
     add(list, 'div', 'dk-items', 'items');
     add(list, 'p', 'dk-empty', 'empty');
-    var deck = add(wrap, 'div', host ? '' : 'dk-spk', 'deck');
+    var deck = add(wrap, 'div', host ? 'dk-hd' : 'dk-spk', 'deck');
     var back = add(deck, 'button', 'dk-back', 'back', host ? '← All folders' : '← Not your folder? Choose another');
     back.type = 'button';
     add(deck, 'h2', 'dk-name', 'name');
@@ -523,6 +553,11 @@
     var pos = add(deck, 'p', 'dk-pos', 'pos'); add(pos, 'b', '', 'posN'); add(pos, 'span', '', 'posW');
     var ar = add(deck, 'div', 'dk-ar');
     var prev = add(ar, 'button', '', 'prev', '←'), next = add(ar, 'button', 'nx', 'next', '→');
+    // a tap on an arrow lights it up for a moment (2.12, the organizer: "the arrows worked but did not light up" — an iPad
+    // shows no :active state of a button unless the page listens to touches, and a key or the clicker never did)
+    function flash(b) { if (b.disabled) return; b.classList.add('hit'); clearTimeout(b.hitT); b.hitT = setTimeout(function () { b.classList.remove('hit'); }, 240); }
+    [prev, next].forEach(function (b) { b.addEventListener('pointerdown', function () { flash(b); }); });
+    try { document.addEventListener('touchstart', function () {}, { passive: true }); } catch (e) {}
     prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous slide'); next.setAttribute('aria-label', 'Next slide');
     var vc = add(deck, 'div', 'dk-vc', 'vc');
     var play = add(vc, 'button', 'dk-b', 'play', 'Play video'), restart = add(vc, 'button', 'dk-b', 'restart', 'From the start');
@@ -537,6 +572,9 @@
     var pr = add(deck, 'div', 'dk-pr', 'pr'); add(pr, 'span', 'th', 'prt'); var prp = add(pr, 'p', '', 'prp');
     add(deck, 'p', 'dk-fh', '', 'Files in this folder');
     add(deck, 'ol', 'dk-files', 'files');
+    // the host panel (2.12, the organizer on an iPad: "the back button cannot be reached once I am in a speaker's folder"):
+    // "← All folders" stays at the top of the screen while the folder is scrolled, and is under the files once more
+    if (host) { var back2 = add(deck, 'button', 'dk-back dk-back2', 'back2', '← All folders'); back2.type = 'button'; back2.addEventListener('click', function () { choose(''); }); }
 
     // not the pause folder "Screen" (that is the host's Screen tab); the folder "Host" is the host's own slides:
     // first in the host's list, not in the speakers' list at all
@@ -550,7 +588,12 @@
     function choose(id) {
       open = id; pend = null; mem = null;
       if (!host) { try { if (id) localStorage.setItem(MY, id); else localStorage.removeItem(MY); } catch (e) {} cl.watch(id); }
-      render(); window.scrollTo(0, 0);
+      render();
+      if (!host) { window.scrollTo(0, 0); return; }
+      // the host panel: the folder (or the list) at the top of the screen — not the top of the page, which is the screen's
+      // preview: the folder would be a long scroll down from there
+      var tg = id ? deck : list, y = tg.getBoundingClientRect().top + window.scrollY - 6;
+      if (window.scrollY > y || y - window.scrollY > window.innerHeight * 0.25) window.scrollTo(0, Math.max(0, y));
     }
     back.addEventListener('click', function () { choose(''); });
     function setLive(id) { if (opt.setLive) opt.setLive(id); }
@@ -561,13 +604,17 @@
       // the slide to go to is counted here, from the slide this remote shows (a tap before the screen has confirmed the
       // last one moves on), and the screen is told the number: "slide 7", not "one further". So a tap that is sent
       // twice, or lost while the next one arrives, or reaches two screens, still ends on the same slide everywhere.
+      var toBk = false;
       if (p && d && p.total === d.total) {
-        var base = was && was.i != null ? was.i : p.i;
+        var base = was && was.i != null ? was.i : p.i, bk = was && was.i != null ? !!was.bk : !!p.bk;
         if (op === 'next' || op === 'prev') {
           if (was && was.i == null && was.file) return;   // a file is still being opened and its slide is not known here yet
-          if (op === 'next' && base + 1 < d.total) to = base + 1;
-          if (op === 'prev' && base > 0) to = base - 1;
-          if (to == null) return;                         // already at the first / the last slide
+          // inside the file only: → after its last slide makes the screen black (and goes no further), ← brings the
+          // slide back; another file is opened from the list of files
+          var pt = partOf(d, base);
+          if (op === 'next' && !bk) { if (base >= pt[1]) { to = base; toBk = true; } else to = base + 1; }
+          if (op === 'prev') { if (bk) to = base; else if (base > pt[0]) to = base - 1; }
+          if (to == null) return;                         // black already / the first slide of the file
         }
         // a file from the list continues where it was left (the screen tells where: pv.fp); the file this remote is in
         // stays where it is. An older screen (no fp): the file's first slide, as before.
@@ -580,12 +627,12 @@
           else to = f.from + placeOf(d, p, extra.f);
         }
       }
-      var n = to != null && !stay ? cl.cmd('go', open, { i: to }) : cl.cmd(op, open, extra);
+      var n = to != null && !stay ? cl.cmd('go', open, toBk ? { i: to, bk: 1 } : { i: to }) : cl.cmd(op, open, extra);
       pend = { n: n, at: Date.now(), file: op === 'file' };
       [1200, 2500, 4500, 7000].forEach(function (ms) { setTimeout(function () { if (pend && pend.n === n) cl.resend(n); }, ms); });
       // shown at once (the picture of the next slide is already here); the screen confirms in a moment
       if (to != null) {
-        pend.i = to;
+        pend.i = to; pend.bk = toBk && !stay;
         var fk = fileOf(d, to);
         if (fk >= 0) { if (!memFresh(p)) mem = { d: open, o: {} }; mem.o[fk] = to - d.files[fk].from; mem.n = n; mem.at = Date.now(); }
       }
@@ -633,8 +680,8 @@
       if (!open || deck.hidden || root.offsetParent === null || e.metaKey || e.ctrlKey || e.altKey) return;
       var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
       if (!stepAllowed(open)) return;
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); command('next'); }
-      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); command('prev'); }
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); flash(next); command('next'); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); flash(prev); command('prev'); }
     });
 
     var shownFiles = '';
@@ -731,6 +778,8 @@
       var total = d ? d.total : 0, i = pend && pend.i != null ? pend.i : p ? p.i : 0;
       var fits = !!(p && d && p.total === total);       // not a state left from before the folder changed
       if (i > total - 1) i = Math.max(0, total - 1);
+      // black after the end of a file (→ on its last slide); ← brings the slide back
+      var bk = pend && pend.i != null ? !!pend.bk : !!(fits && p.bk), pt = d && total ? partOf(d, i) : [0, 0];
       var src = cl.pic(open, total, i);
       // no picture of this slide here (a broker lost it, or this phone was away): ask the screen for it, at most every 4 s.
       // The next one and (the speaker's tablet) the one before too: those are asked for once per slide, not again and again
@@ -742,14 +791,16 @@
         else if (Date.now() - pixAt > 2500 && (curMiss || pixN < 1)) { pixAt = Date.now() + 1500; pixN++; cl.cmd('pix', open); }
       } else pixFor = '';
       var it = itemAt(d, i) || (fits && !pend ? p.it : null);
-      if (src) { if (cur.getAttribute('src') !== src) cur.setAttribute('src', src); cur.hidden = false; } else cur.hidden = true;
-      R.ph.textContent = src ? '' : !d ? '' : !total ? 'No slides in this folder yet.' : cl.nopic(open, total, i) ? 'Slide ' + (i + 1) + ' · ' + (it && it.k === 'vid' ? 'video' : 'no picture') : 'Slide ' + (i + 1) + ' · its picture is coming…';
+      if (src && !bk) { if (cur.getAttribute('src') !== src) cur.setAttribute('src', src); cur.hidden = false; } else cur.hidden = true;
+      R.ph.textContent = bk ? 'Black screen · the end of ' + (it ? it.n : 'the file') + '. ← brings back its last slide; another file: choose it below.'
+        : src ? '' : !d ? '' : !total ? 'No slides in this folder yet.' : cl.nopic(open, total, i) ? 'Slide ' + (i + 1) + ' · ' + (it && it.k === 'vid' ? 'video' : 'no picture') : 'Slide ' + (i + 1) + ' · its picture is coming…';
       R.pv.classList.toggle('wait', !!pend);
-      R.tag.textContent = it && it.k === 'vid' ? 'Video' + (it.dur ? ' · ' + mmss(it.dur) : '') + (it.lp ? ' · loop' : '') + (p && p.v && !pend ? (p.v.play ? ' · playing' : p.v.end ? ' · ended' : ' · paused') : '') : '';
-      R.posN.textContent = total ? (i + 1) + ' / ' + total : '';
+      R.pv.classList.toggle('blk', bk);
+      R.tag.textContent = bk ? '' : it && it.k === 'vid' ? 'Video' + (it.dur ? ' · ' + mmss(it.dur) : '') + (it.lp ? ' · loop' : '') + (p && p.v && !pend ? (p.v.play ? ' · playing' : p.v.end ? ' · ended' : ' · paused') : '') : '';
+      R.posN.textContent = total ? (bk ? 'Black · after ' : '') + (i + 1) + ' / ' + total : '';
       R.posW.textContent = what(it);
       var can = lv && !!d && total > 0, step = can && stepAllowed(open);
-      prev.disabled = !step || i <= 0; next.disabled = !step || i >= total - 1;
+      prev.disabled = !step || (!bk && i <= pt[0]); next.disabled = !step || bk;
       var vid = !!(it && it.k === 'vid');
       R.vc.hidden = !vid;
       play.textContent = p && p.v && p.v.play ? 'Pause video' : 'Play video';
@@ -780,15 +831,18 @@
       R.nxt.setAttribute('data-ph', nsrc || i + 1 >= total ? '' : thumbNote(open, total, i + 1, nxi));
       nxp.innerHTML = '';
       nxp.appendChild(el('b', '', 'Next'));
-      nxp.appendChild(document.createTextNode(i + 1 >= total ? 'This is the last slide.' : nxi ? what(nxi) : ''));
+      var endP = !!(d && total && i >= pt[1]);            // the last slide of this file: → makes the screen black
+      if (bk || endP) { R.nxt.style.backgroundImage = ''; R.nxt.setAttribute('data-ph', bk ? '' : 'Black screen'); }
+      nxp.appendChild(document.createTextNode(bk ? 'The screen is black. To go on, choose a file below.' : endP ? 'Black screen: this is the last slide of ' + (it ? it.n : 'this file') + '.' : nxi ? what(nxi) : ''));
       // ---- previous (shown on tablets only; its picture comes as px/<folder>/p, or is kept from when it was on)
       R.pr.hidden = !d || !total;
-      var psrc = i > 0 ? cl.pic(open, total, i - 1) : '', pvi = i > 0 ? itemAt(d, i - 1) : null;
+      var psrc = bk ? src : i > 0 ? cl.pic(open, total, i - 1) : '', pvi = i > 0 ? itemAt(d, i - 1) : null;   // black: ← brings back slide i itself
       R.prt.style.backgroundImage = psrc ? 'url("' + psrc + '")' : '';
-      R.prt.setAttribute('data-ph', psrc || i <= 0 ? '' : thumbNote(open, total, i - 1, pvi));
+      R.prt.setAttribute('data-ph', psrc || i <= 0 || bk ? '' : thumbNote(open, total, i - 1, pvi));
       prp.innerHTML = '';
       prp.appendChild(el('b', '', 'Previous'));
-      prp.appendChild(document.createTextNode(i <= 0 ? 'This is the first slide.' : pvi ? what(pvi) : 'Slide ' + i));
+      if (!bk && i <= pt[0]) { R.prt.style.backgroundImage = ''; R.prt.setAttribute('data-ph', ''); }   // the slide before is another file: ← does not go there
+      prp.appendChild(document.createTextNode(bk ? (it ? what(it) : 'Slide ' + (i + 1)) : i <= 0 ? 'This is the first slide.' : i <= pt[0] ? 'This is the first slide of ' + (it ? it.n : 'this file') + '.' : pvi ? what(pvi) : 'Slide ' + i));
       // ---- files
       // where each other presentation was left (from the screen): it opens there again
       var cf = it ? it.f : -1;

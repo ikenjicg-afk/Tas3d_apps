@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = '8740bbbb4a';</script>
+<script>window.TAS3D_BUILD = 'e86390cc10';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -565,7 +565,7 @@ h2.sec{margin-top:30px;font-size:22px}
 <script src="../assets/config.js?v=2cb90a4c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/hub.js?v=25e934c1"></script>
-<script src="../assets/deck.js?v=1083c7c2"></script>
+<script src="../assets/deck.js?v=3b157ef8"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -1297,7 +1297,7 @@ h2.sec{margin-top:30px;font-size:22px}
       if (dc && S.cfg.scene === 'slides' && dc.state.pv[S.cfg.deck]) {
         var pv0 = dc.state.pv[S.cfg.deck]; pvS = {};
         for (var pk in pv0) pvS[pk] = pv0[pk];
-        pvS.cur = dc.pic(S.cfg.deck, pv0.total, pv0.i);
+        pvS.cur = pv0.bk ? '' : dc.pic(S.cfg.deck, pv0.total, pv0.i);   // black after the end of a file: no picture
       }
       if (pvWin) { try { pvWin.render(S, n, pvS); } catch (e) { pvWin = null; } }
       $('tQr').setAttribute('aria-pressed', S.cfg.qr ? 'true' : 'false'); $('tQr').querySelector('b').textContent = S.cfg.qr ? 'on' : 'off';

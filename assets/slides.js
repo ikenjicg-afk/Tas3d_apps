@@ -105,6 +105,30 @@
       return f.c && Number.isInteger(o) ? Math.max(0, Math.min(f.c - 1, o)) : 0;
     }
     function resumeAt(d, k) { const f = d.files[k]; return f.from + placeIn(d, f); }
+    // The end of a file (2.12, the organizer: "when the presentation or the video is over, it must not go on to the next
+    // video or PDF by itself — a press after the last slide: just a black screen"). The files of a folder are "parts": a
+    // PDF, a video, or pictures one after another (the slides of one talk). → on the last slide of a part makes the screen
+    // black (blk) and goes no further; ← from black brings that last slide back; ← on the first slide of a part stays.
+    // Another file is opened from the list of files (the speaker's page or the host panel).
+    const blk = {};                                    // folder → 1: black after the end of its part
+    function partOf(d, i) {                            // [first, last] slide of the part that slide i is in
+      const f = fileAt(d, i); if (!f) return [0, d.total - 1];
+      let a = f.from, b = f.from + f.c - 1;
+      if (f.k === 'img') {
+        const k0 = d.files.indexOf(f);
+        for (let k = k0 - 1; k >= 0; k--) { const g = d.files[k]; if (!g.c) continue; if (g.k !== 'img') break; a = g.from; }
+        for (let k = k0 + 1; k < d.files.length; k++) { const g = d.files[k]; if (!g.c) continue; if (g.k !== 'img') break; b = g.from + g.c - 1; }
+      }
+      return [a, b];
+    }
+    function stepIn(d, n) {                            // → (n > 0) or ← (n < 0) inside the part; false: nothing to do
+      if (!d.total) return false;
+      const i = Math.min(pos[d.id] || 0, d.total - 1), [a, b] = partOf(d, i);
+      if (n > 0) { if (blk[d.id]) return false; setPos(d, i, i >= b ? 1 : 0, i >= b ? i : i + 1); return true; }
+      if (blk[d.id]) { setPos(d, i, 0, i); return true; }
+      if (i <= a) return false;
+      setPos(d, i - 1); return true;
+    }
     // the host's Reset (a new round on the servers, hub.state.db.at): every folder back to its first slide, no page
     // remembered, no speaker's sound. Kept on this computer which round it was, so a reload does not do it again, and a
     // screen that was closed during the Reset does it when it opens. The version goes up: the positions still kept on the
@@ -121,7 +145,7 @@
     function resetAll() {
       if (spa) spaDrop(false);
       const ids = new Set(Object.keys(pos).concat(decks.map((d) => d.id)));
-      ids.forEach((id) => { pos[id] = 0; ver[id] = (ver[id] || 0) + 1; });
+      ids.forEach((id) => { pos[id] = 0; ver[id] = (ver[id] || 0) + 1; delete blk[id]; });
       fpos = {}; Object.keys(curF).forEach((k) => delete curF[k]); Object.keys(prevF).forEach((k) => delete prevF[k]);
       lastLive = ''; try { localStorage.setItem(LIVEK, ''); } catch (e) {}
       decks.forEach((d) => { if (d.total) remember(d, 0); });
@@ -176,7 +200,9 @@
     box.seal(B + '/sa', { sn, bye: 1, t: Date.now() }).then((x) => { byeText = x; });
     window.addEventListener('pagehide', () => { if (byeText) try { links.pub(B + '/sa', byeText, {}).catch(() => {}); } catch (e) {} });
     let helloAt = 0;
+    let dkAt = 0;
     function pubDk() {
+      dkAt = Date.now();
       pub(B + '/dk', { sn, st: T0, seq: ++seq, t: Date.now(), folder: rootName, quiz: quiz.length ? quiz.map((q) => ({ n: q.n, a: q.a })) : undefined, decks: decks.map((d) => ({
         id: d.id, name: d.name, total: d.total, sp: d.sp ? 1 : undefined, ho: d.ho ? 1 : undefined,
         files: d.files.map((f) => ({ n: f.name, k: f.k, c: f.c, from: f.from, dur: f.dur ? Math.round(f.dur) : undefined, lp: loops(f) ? 1 : undefined, q: f.q ? 1 : undefined, w: f.w || undefined }))
@@ -192,7 +218,9 @@
       const d = await box.open(t, x);
       if (!d || typeof d.n !== 'string' || d.n.length > 40 || seen.has(d.n)) return;   // the same command comes through both brokers
       seen.add(d.n); seenQ.push(d.n); if (seenQ.length > 3000) seen.delete(seenQ.shift());
-      if (d.op === 'hello') { if (Date.now() - helloAt > 1000) { helloAt = Date.now(); pubSa(); pubAu(); } return; }
+      // a remote that has just connected: who is here, and (2.12) the list of folders as it is now — the copy the server
+      // kept may be from a screen that was closed, or from before files were added
+      if (d.op === 'hello') { if (Date.now() - helloAt > 1000) { helloAt = Date.now(); pubSa(); pubAu(); if (decks.length && Date.now() - dkAt > 5000) pubDk(); } return; }
       if (d.op === 'reload') { if (d.from === 'host' && opt.reload) opt.reload(); return; }   // the host's "Update the screen"
       if (d.op === 'upd') { if (opt.check) opt.check(); return; }                             // "a newer version is out: look now" 
       if (d.op === 'scrvol') {                         // the volume of the videos from "Screen": the host only
@@ -219,12 +247,13 @@
         lastK[d.c] = Math.max(lastK[d.c] || 0, d.k);
       }
       switch (d.op) {
-        case 'next': setPos(dk, i + 1); break;
-        case 'prev': setPos(dk, i - 1); break;
-        case 'go': if (Number.isInteger(d.i)) setPos(dk, d.i); break;
+        case 'next': stepIn(dk, 1); break;
+        case 'prev': stepIn(dk, -1); break;
+        case 'go': if (Number.isInteger(d.i)) setPos(dk, d.i, d.bk === 1); break;
         case 'file': if (Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].c) setPos(dk, resumeAt(dk, d.f)); break;
         case 'show':
           if (Number.isInteger(d.f) && dk.files[d.f] && dk.files[d.f].c) setPos(dk, dk.files[d.f].from);
+          else if (blk[dk.id]) setPos(dk, i);           // shown again: the slide, not the black after it
           if (!on) hub.setCfg({ scene: 'slides', deck: dk.id });
           break;
         case 'hide': if (on) hub.setCfg({ scene: 'blank' }); break;   // taken off the screen: black
@@ -240,11 +269,13 @@
       ack[dk.id] = d.n; pubPv(dk);
     }
     function isOn(d) { return cfg.scene === 'slides' && cfg.deck === d.id; }
-    function setPos(d, i) {
+    function setPos(d, i, bk, i2) {                     // bk: black after slide i (the end of its part)
       if (!d.total) return;
-      i = Math.max(0, Math.min(d.total - 1, i | 0));
-      if ((pos[d.id] || 0) === i) return;
-      pos[d.id] = i; ver[d.id] = (ver[d.id] || 0) + 1; remember(d, i); savePos();
+      if (i2 !== undefined) i = i2;
+      i = Math.max(0, Math.min(d.total - 1, i | 0)); bk = !!bk;
+      if ((pos[d.id] || 0) === i && !!blk[d.id] === bk) return;
+      pos[d.id] = i; if (bk) blk[d.id] = 1; else delete blk[d.id];
+      ver[d.id] = (ver[d.id] || 0) + 1; remember(d, i); savePos();
       if (isOn(d)) paint();
       spaCheck();                                      // a sound "with this slide" stops at the next slide
     }
@@ -260,15 +291,16 @@
     function follow(d, p) {
       if (p.total !== d.total || !d.total) return;       // that screen has other files in this folder: nothing to compare
       const mine = ver[d.id] || 0, i = Math.min(pos[d.id] || 0, d.total - 1), to = Math.max(0, Math.min(d.total - 1, p.i));
-      if (p.pn > mine || (p.pn === mine && to !== i && String(p.sn) > sn)) {
+      if (p.pn > mine || (p.pn === mine && (to !== i || (p.bk === 1) !== !!blk[d.id]) && String(p.sn) > sn)) {
         // that screen's places in the files too (its list is the same: the same number of slides and of files)
         if (Array.isArray(p.fp) && p.fp.length === d.files.length) {
           const m = fpos[d.id] && typeof fpos[d.id] === 'object' ? fpos[d.id] : (fpos[d.id] = {});
           d.files.forEach((f, k) => { const o = p.fp[k]; if (f.c && Number.isInteger(o) && o >= 0 && o < f.c) m[f.name] = o; });
         }
-        ver[d.id] = p.pn; pos[d.id] = to; remember(d, to); savePos();
-        if (to !== i) { if (isOn(d)) paint(); pics(d, 300); spaCheck(); }
-      } else if (p.pn < mine || (p.pn === mine && to !== i)) pubPv(d);   // mine is newer: it goes out again and that screen follows
+        const bk0 = !!blk[d.id];
+        ver[d.id] = p.pn; pos[d.id] = to; if (p.bk === 1) blk[d.id] = 1; else delete blk[d.id]; remember(d, to); savePos();
+        if (to !== i || bk0 !== !!blk[d.id]) { if (isOn(d)) paint(); pics(d, 300); spaCheck(); }
+      } else if (p.pn < mine || (p.pn === mine && (to !== i || (p.bk === 1) !== !!blk[d.id]))) pubPv(d);   // mine is newer: it goes out again and that screen follows
     }
 
     // ---------- the folder
@@ -439,23 +471,66 @@
     function metaSave() { metaDirty = true; if (!metaT) metaT = setTimeout(metaFlush, 500); }
     window.addEventListener('pagehide', metaFlush);
     let lookedN = 0; const lookedLast = [];            // files this page has opened to see what is in them (tests)
+    // A file that cannot be looked into right now is looked into again: one still being copied into the folder (its date is
+    // a few seconds old: it is left alone until it has stayed the same for a moment — a PDF read half-way through a copy
+    // was counted with the pages copied so far), one that did not open (it may be half there) or did not answer. Such a
+    // result is kept only for a moment, the folder is looked at again a little later, and a file that still does not open
+    // after a few minutes is left as it is (until it changes).
+    const SETTLE = /[?&]settle=0\b/.test(location.search) ? 0 : 8000;
+    const tries = new Map();                           // file signature → how many times it was given another try
+    const COPYING = 'This file is still being copied into the folder: it appears here in a moment.';
+    let againT = 0;
+    function lookAgain(ms) { clearTimeout(againT); againT = setTimeout(() => { againT = 0; if (root && !need) scan(true); }, ms || 1500); }
+    let retryT = 0;
+    function retryLater(ms) {
+      clearTimeout(retryT);
+      retryT = setTimeout(() => {
+        retryT = 0; let any = false;
+        for (const [k, m] of meta) if (m.rt) { meta.delete(k); any = true; }
+        if (any) { sigAll = ''; lookAgain(10); }
+      }, ms);
+    }
     async function inspect(f) {
       if (meta.has(f.sig)) return meta.get(f.sig);
-      lookedN++; lookedLast.push(f.sig); if (lookedLast.length > 6) lookedLast.shift();
       const n = f.path.split('/').pop();
-      let m = { k: 'bad', c: 0, dur: 0, w: '' };
+      const t = +f.sig.split('|').pop(), age = Date.now() - t;
+      if (SETTLE && age >= -60000 && age < SETTLE && (tries.get(f.sig) || 0) < 6) {   // being written right now
+        tries.set(f.sig, (tries.get(f.sig) || 0) + 1);
+        const m = { k: 'bad', c: 0, dur: 0, w: COPYING, rt: 1 };
+        meta.set(f.sig, m); retryLater(Math.max(1500, SETTLE - Math.max(0, age) + 500));
+        return m;
+      }
+      lookedN++; lookedLast.push(f.sig); if (lookedLast.length > 6) lookedLast.shift();
+      let m = { k: 'bad', c: 0, dur: 0, w: '' }, again = 0;
       if (PDF.test(n)) {
         // the PDF reader itself (pdf.js) comes from the site: without it no PDF opens, and the file is not to blame
         let ok = true; try { await lib(); } catch (e) { ok = false; }
         if (!ok) return { k: 'bad', c: 0, dur: 0, w: 'The PDF reader did not load (no internet on the screen computer?). Check the connection and reload the screen page.' };
-        try { m = { k: 'pdf', c: (await pdfDoc(f)).numPages, dur: 0, w: '' }; } catch (e) { m.w = 'This PDF does not open. Export it again from PowerPoint or Keynote.'; }
+        try { m = { k: 'pdf', c: await countPdf(f), dur: 0, w: '' }; }
+        catch (e) {
+          if (e && e.io) { m.w = 'This PDF cannot be read right now (is it still being copied?). The screen tries again in a moment.'; again = 5000; }
+          else { m.w = 'This PDF does not open. Export it again from PowerPoint or Keynote.'; again = 20000; }
+        }
       }
       else if (IMG.test(n)) m = { k: 'img', c: 1, dur: 0, w: '' };
-      else if (VID.test(n)) { try { const vl = await videoLength(f); m = { k: 'vid', c: 1, dur: vl.dur, q: vl.q, w: '' }; } catch (e) { m.w = 'This video does not play in this browser. Save it as MP4 (H.264 video, AAC sound).'; } }
-      else if (SND.test(n)) { try { m = { k: 'aud', c: 0, dur: await soundLength(f), w: '' }; } catch (e) { m.w = 'This sound file does not play in this browser. Save it as MP3.'; } }
+      else if (VID.test(n)) { try { const vl = await videoLength(f); m = { k: 'vid', c: 1, dur: vl.dur, q: vl.q, w: '' }; } catch (e) { m.w = 'This video does not play in this browser. Save it as MP4 (H.264 video, AAC sound).'; again = 20000; } }
+      else if (SND.test(n)) { try { m = { k: 'aud', c: 0, dur: await soundLength(f), w: '' }; } catch (e) { m.w = 'This sound file does not play in this browser. Save it as MP3.'; again = 20000; } }
       else m.w = warnFor(n);
-      meta.set(f.sig, m); metaSave();
+      if (again && (tries.get(f.sig) || 0) < 8) { tries.set(f.sig, (tries.get(f.sig) || 0) + 1); m.rt = 1; retryLater(again); }
+      else tries.delete(f.sig);
+      meta.set(f.sig, m); if (!m.rt) metaSave();
+      if (m.k === 'pdf' && age < 600000) recount(f);   // a PDF that is new on the disk
       return m;
+    }
+    // a PDF that came onto the disk in the last minutes is counted once more half a minute and two minutes later
+    // (a copy that keeps the size and the date of the file while it goes on cannot be seen in any other way)
+    function recount(f) {
+      [30000, 120000].forEach((ms) => setTimeout(async () => {
+        const m = meta.get(f.sig); if (!m || m.k !== 'pdf') return;
+        let n = 0; try { n = await countPdf(f); } catch (e) { return; }
+        const m2 = meta.get(f.sig);
+        if (m2 && m2.k === 'pdf' && n && n !== m2.c) { meta.set(f.sig, Object.assign({}, m2, { c: n })); metaSave(); const x = docs.get(f.sig); if (x) x.kill(new IOErr('counted again')); sigAll = ''; lookAgain(10); }
+      }, ms));
     }
     // every file not looked into yet, four at a time (a folder of big PDFs and videos is read several times faster);
     // the host panel sees how far it is
@@ -463,7 +538,8 @@
       const todo = files.filter((f) => !meta.has(f.sig) && !SKIP.test(f.path));
       scanN = [0, todo.length];
       if (!todo.length) return;
-      if (!reading) { reading = true; changed(); pubSa(); }   // the quiet look found new files: now it is a reading
+      // the quiet look found new files: now it is a reading (not for files only given another try: no "Reading the folder…" every few seconds)
+      if (!reading && todo.some((f) => !tries.has(f.sig))) { reading = true; changed(); pubSa(); }
       let i = 0, saidAt = 0;
       await Promise.all([0, 1, 2, 3].map(async () => {
         while (i < todo.length) {
@@ -479,7 +555,7 @@
       const v = document.createElement('video'), url = URL.createObjectURL(await f.get());
       try {
         v.muted = true; v.preload = 'metadata'; v.src = url;
-        await once(v, 'loadedmetadata', 10000);
+        await once(v, 'loadedmetadata', 30000);   // a big video on a slow disk: half a minute
         if (!v.videoWidth) throw new Error('no picture');
         // q: the file has no sound the browser can play (no sound track, or a kind it does not know: AC-3, DTS)
         let q = 0; try { if (v.captureStream) q = v.captureStream().getAudioTracks().length ? 0 : 1; } catch (e) {}
@@ -490,7 +566,7 @@
       const a = new Audio(), url = URL.createObjectURL(await f.get());
       try {
         a.preload = 'metadata'; a.src = url;
-        await once(a, 'loadedmetadata', 10000);
+        await once(a, 'loadedmetadata', 30000);
         return isFinite(a.duration) ? a.duration : 0;
       } finally { a.removeAttribute('src'); a.load(); URL.revokeObjectURL(url); }
     }
@@ -520,10 +596,13 @@
       const n = name.replace(/\.[a-z0-9]+$/i, '').toLowerCase(), r = /render|рендер|(^|[^a-z])cg/.test(n), p = /photo|foto|фото|real/.test(n);
       return r && !p ? 'r' : p && !r ? 'p' : '';
     }
+    let scanAt = 0;
     async function scan(quiet) {
       if (!root) return;
-      if (scanning) { if (!quiet) scanMore = true; return; }   // asked for while reading: once more right after (another folder may have come)
-      scanning = true; scanN = [0, 0];
+      // asked for while reading: once more right after (another folder may have come). A look that has not ended in 5 minutes
+      // (a disk that stopped answering) does not stop every look after it.
+      if (scanning && Date.now() - scanAt < 300000) { if (!quiet) scanMore = true; return; }
+      scanning = true; scanAt = Date.now(); scanN = [0, 0];
       const errWas = err, needWas = need; let chg = false;
       if (!quiet) { reading = true; changed(); pubSa(); }
       try {
@@ -769,7 +848,7 @@
     // Stop, or the talk ends (the host's Stop, or Start of another speaker); while a video with sound plays, it waits.
     // One at a time; the host's music waits while it plays. "loop" in the name: round and round, as with videos.
     let spa = null, spaN = 0;
-    function spaKey(dk) { return dk && dk.total ? keyOf(dk, at(dk)) : ''; }
+    function spaKey(dk) { return dk && dk.total ? keyOf(dk, at(dk)) + (blk[dk.id] ? '|black' : '') : ''; }
     function spaDrop(fade) {
       const me = spa; spa = null; spaN++;
       if (!me) return;
@@ -904,35 +983,102 @@
       libP.catch(() => { libP = null; });
       return libP;
     }
-    const docs = new Map();                            // file signature → {p: Promise<document>, used}
-    function pdfDoc(f) {
-      let x = docs.get(f.sig);
-      if (!x) {
-        x = { p: openPdf(f), used: 0 };
-        docs.set(f.sig, x);
-        x.p.catch(() => docs.delete(f.sig));
-        trimDocs();
-      }
-      x.used = Date.now();
-      clearTimeout(trimT); trimT = setTimeout(trimDocs, 30000);   // the ones opened only to count their pages are closed a little later
-      return x.p;
-    }
-    async function openPdf(f) {
-      const L = await lib(), file = await f.get();
-      // read the file in pieces when pdf.js asks for them: big PDFs are not loaded into memory whole
-      const tr = new L.PDFDataRangeTransport(file.size, null);
-      tr.requestDataRange = (b, e) => { file.slice(b, e).arrayBuffer().then((buf) => tr.onDataRange(b, new Uint8Array(buf)), () => {}); };
-      return L.getDocument({ range: tr, length: file.size, rangeChunkSize: 1 << 20, disableAutoFetch: true, disableStream: true,
-        standardFontDataUrl: PDFJS + 'standard_fonts/', cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, wasmUrl: PDFJS + 'wasm/', iccUrl: PDFJS + 'iccs/' }).promise;
+    // A PDF that cannot be read any more ends every wait on it at once (2.12, the organizer: "Vlad's presentation: only 20
+    // slides, then it hung; no previews, the arrows still worked"; earlier that day: "it does not see the new files").
+    // Until then a piece of the file that failed to be read was simply dropped, and pdf.js waited for it for ever — and so
+    // did the slide on the screen, every preview after it (they are made one at a time) and the look for new files. A
+    // piece fails when the file changed on the disk while it was open (a new version copied over it, a copy still going on)
+    // or when the disk or a cloud drive stops answering. Now: a failed piece is read once more from the file as it is now;
+    // if the file is another one by then, or a piece does not come for 30 s, the document is given up (IOErr), closed, and
+    // the folder is looked at again — the new file has another signature and is opened fresh.
+    class IOErr extends Error { constructor(m) { super(m); this.io = true; } }
+    function newDoc(f) {
+      const x = { used: Date.now(), busy: 0, gone: null, watch: 0, task: null };
+      x.dead = new Promise((ok, no) => { x.kill = (e) => { if (x.gone) return; x.gone = e || new IOErr('gone'); no(x.gone); closeX(x); if (x.onKill) x.onKill(); }; });
+      x.dead.catch(() => {});
+      x.p = openPdf(f, x);
+      x.p.catch((e) => x.kill(e && e.io ? e : new Error(String((e && e.message) || e))));
+      return x;
     }
     // close a PDF that is no longer needed (its memory and its worker's). pdf.js 6 has no document.destroy(): the loading
     // task closes it. (Until 27.11.2026 destroy() was called here — an error for every PDF past the eighth, and none closed.)
-    function closeDoc(doc) {
-      try {
-        if (doc && doc.loadingTask && doc.loadingTask.destroy) return Promise.resolve(doc.loadingTask.destroy()).catch(() => {});
-        if (doc && doc.destroy) return Promise.resolve(doc.destroy()).catch(() => {});
-        if (doc && doc.cleanup) doc.cleanup();
-      } catch (e) {}
+    function closeX(x) {
+      clearInterval(x.watch); x.closed = true;
+      try { if (x.task && x.task.destroy) Promise.resolve(x.task.destroy()).catch(() => {}); } catch (e) {}
+    }
+    const docs = new Map();                            // file signature → the PDF open for drawing its pages (newDoc)
+    function pdfDoc(f) {
+      let x = docs.get(f.sig);
+      if (!x) {
+        x = newDoc(f);
+        docs.set(f.sig, x);
+        x.onKill = () => { if (docs.get(f.sig) === x) docs.delete(f.sig); if (x.gone && x.gone.io) lookAgain(); };
+        x.p.then((doc) => checkCount(f, doc), () => {});
+        trimDocs();
+      }
+      x.used = Date.now();
+      clearTimeout(trimT); trimT = setTimeout(trimDocs, 30000);
+      return Promise.race([x.p, x.dead]);
+    }
+    async function openPdf(f, x) {
+      const L = await lib();
+      let file = await f.get();
+      const size = file.size, mod = file.lastModified;
+      // read the file in pieces when pdf.js asks for them: big PDFs are not loaded into memory whole (and a PDF of any size
+      // opens: only the pieces of the pages being drawn are read)
+      const tr = new L.PDFDataRangeTransport(size, null);
+      let want = 0, gotAt = Date.now();
+      const piece = async (b, e) => {
+        let u;
+        try { u = new Uint8Array(await file.slice(b, e).arrayBuffer()); } catch (err) {
+          const now = await f.get();
+          if (now.size !== size || now.lastModified !== mod) throw new IOErr('the file changed on the disk');
+          file = now;                                   // the same file (a moment's error): read again
+          u = new Uint8Array(await file.slice(b, e).arrayBuffer());
+        }
+        if (b < 1024) unlinear(u, b);
+        return u;
+      };
+      tr.requestDataRange = (b, e) => {
+        if (x.gone) return;
+        if (!want) gotAt = Date.now();
+        want++;
+        piece(b, e).then((buf) => { want--; gotAt = Date.now(); if (!x.gone) tr.onDataRange(b, buf); },
+          (err) => { want--; x.kill(err && err.io ? err : new IOErr('the file cannot be read: ' + ((err && err.name) || err))); });
+      };
+      x.watch = setInterval(() => { if (want > 0 && Date.now() - gotAt > 30000) x.kill(new IOErr('the file does not answer')); }, 5000);
+      const task = x.task = L.getDocument({ range: tr, length: size, rangeChunkSize: 1 << 20, disableAutoFetch: true, disableStream: true,
+        standardFontDataUrl: PDFJS + 'standard_fonts/', cMapUrl: PDFJS + 'cmaps/', cMapPacked: true, wasmUrl: PDFJS + 'wasm/', iccUrl: PDFJS + 'iccs/' });
+      if (x.gone) closeX(x);
+      return Promise.race([task.promise, x.dead]);
+    }
+    // A "linearized" PDF (saved for fast web view) says at its start how many pages it has, and pdf.js believes that number
+    // over the list of pages itself. A file changed after it was saved that way (pages added by another program) can say
+    // 20 and have 45: the last 25 would never be shown. The word is hidden from pdf.js here (the same length, one letter
+    // changed), so it always counts the pages in the list. The start of a file is only a hint for reading it over a
+    // network; nothing else changes.
+    const LIN = [47, 76, 105, 110, 101, 97, 114, 105, 122, 101, 100];   // "/Linearized"
+    function unlinear(u, b) {
+      const n = Math.min(u.length, 1024 - b) - LIN.length;
+      for (let k = 0; k <= n; k++) {
+        let m = true; for (let j = 0; j < LIN.length; j++) if (u[k + j] !== LIN[j]) { m = false; break; }
+        if (m) { u[k + LIN.length - 1] = 88; return; }   // "/LinearizeX"
+      }
+    }
+    // the number of pages, read with a document of its own that is closed right after (a document kept from the count could
+    // hold the pieces of a file read half-way through a copy)
+    async function countPdf(f) {
+      const x = newDoc(f);
+      const t = setTimeout(() => x.kill(new IOErr('the file takes too long to open')), 90000);
+      try { return (await x.p).numPages; } finally { clearTimeout(t); closeX(x); }
+    }
+    // A PDF opened for drawing has another number of pages than the one counted (it was counted while it was still being
+    // copied — the copy kept its size and date): the count is put right and the folder list goes out again.
+    function checkCount(f, doc) {
+      const m = meta.get(f.sig);
+      if (!m || m.k !== 'pdf' || !doc || doc.numPages === m.c) return;
+      meta.set(f.sig, Object.assign({}, m, { c: doc.numPages })); metaSave();
+      sigAll = ''; scan(true);
     }
     // At most 8 PDFs stay open. Never closed: the files of the folder that is on the screen, a PDF a page is being drawn
     // from right now, and one used in the last 20 s (the screen is drawing previews of it for the remotes).
@@ -942,12 +1088,13 @@
       const keep = new Set(), d = byId[cfg.deck], now = Date.now();
       if (d) d.files.forEach((f) => keep.add(f.sig));
       const old = [...docs.entries()].filter(([k, x]) => !keep.has(k) && !x.busy && now - x.used > 20000).sort((a, b) => a[1].used - b[1].used);
-      while (docs.size > 8 && old.length) { const [k, x] = old.shift(); docs.delete(k); x.p.then(closeDoc, () => {}); }
+      while (docs.size > 8 && old.length) { const [k, x] = old.shift(); docs.delete(k); closeX(x); }
     }
     async function drawPdf(f, page, maxW, maxH, canvas) {
       const doc = await pdfDoc(f), x = docs.get(f.sig);
-      if (x) x.busy = (x.busy || 0) + 1;               // not closed while a page of it is being drawn
-      try { return await drawPage(doc, page, maxW, maxH, canvas); } finally { if (x) { x.busy--; x.used = Date.now(); } }
+      if (!x) throw new IOErr('closed');
+      x.busy++;                                        // not closed while a page of it is being drawn
+      try { return await Promise.race([drawPage(doc, page, maxW, maxH, canvas), x.dead]); } finally { x.busy--; x.used = Date.now(); }
     }
     async function drawPage(doc, page, maxW, maxH, canvas) {
       const pg = await doc.getPage(page + 1);
@@ -963,22 +1110,70 @@
     // a video on the screen: one still taken from the playing video itself, once, shortly after it starts
     // ("it started, this is what the hall sees"); the remotes get no more pictures while it plays
     const snaps = new Map();
-    let tq = Promise.resolve();
+    // The previews are made one at a time, the most wanted first: the slide on now, the next, the one before, the one after
+    // the next (of the folder on the screen before the others). One that nobody needs any more — the speaker went on — is
+    // not made at all: going quickly through a heavy PDF no longer leaves a long line of pages already passed in front of
+    // the one on now (until 2.12 every preview asked for was made, in the order asked). A preview that fails or takes over
+    // a minute is given up (null: not sent, so the remote asks for it again) instead of holding up all the others.
+    const tjobs = [], RANK = [0, 1, -1, 2, 3, -2];
+    let trun = false;
+    const keyAt = (d, i) => { const [fi, p] = d.items[i]; return d.files[fi].sig + '|' + p; };
     function thumb(d, i) {
       if (!d || i < 0 || i >= d.total) return Promise.resolve('');
       const [fi, p] = d.items[i], f = d.files[fi], key = f.sig + '|' + p;
       if (snaps.has(key)) return Promise.resolve(snaps.get(key));   // a video caught on the screen as it started
       if (thumbs.has(key)) return Promise.resolve(thumbs.get(key));
-      if (thumbP.has(key)) return thumbP.get(key);
-      const job = tq.then(() => makeThumb(f, p)).then((u) => { thumbs.set(key, u); trim(thumbs, 400); return u; }, () => '');
-      tq = job; thumbP.set(key, job); job.then(() => thumbP.delete(key));
-      return job;
+      let j = thumbP.get(key);
+      if (!j) {
+        j = { key, f, pg: p, d: d.id, at: Date.now() };
+        j.p = new Promise((ok) => { j.ok = ok; });
+        thumbP.set(key, j); tjobs.push(j); setTimeout(thumbRun, 0);
+      } else j.d = d.id;
+      return j.p;
+    }
+    function rankOf(j) {                               // -1: not needed any more
+      const d = byId[j.d]; if (!d || !d.total) return -1;
+      const c = at(d);
+      for (let r = 0; r < RANK.length; r++) { const k = c + RANK[r]; if (k >= 0 && k < d.total && keyAt(d, k) === j.key) return r + (isOn(d) ? 0 : 10); }
+      return -1;
+    }
+    async function thumbRun() {
+      if (trun) return;
+      trun = true;
+      try {
+        for (;;) {
+          let best = null, br = 1e9;
+          for (let k = tjobs.length - 1; k >= 0; k--) {
+            const j = tjobs[k], r = rankOf(j);
+            if (r < 0) { tjobs.splice(k, 1); thumbP.delete(j.key); j.ok(null); continue; }
+            if (r < br || (r === br && j.at < best.at)) { br = r; best = j; }
+          }
+          if (!best) break;
+          tjobs.splice(tjobs.indexOf(best), 1);
+          let u = null;
+          try { u = await Promise.race([makeThumb(best.f, best.pg), wait(60000).then(() => null)]); } catch (e) { u = null; }
+          thumbP.delete(best.key);
+          if (u !== null) { thumbs.set(best.key, u); trim(thumbs, 400); }
+          best.ok(u);
+        }
+      } finally { trun = false; }
     }
     function trim(m, n) { while (m.size > n) m.delete(m.keys().next().value); }
     function fit(w, h, W, H) { const s = Math.min(W / w, H / h, 1); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; }
     async function makeThumb(f, p) {
       const c = document.createElement('canvas'), g = c.getContext('2d');
-      if (f.k === 'pdf') { await drawPdf(f, p, TW, TH, c); }
+      if (f.k === 'pdf') {
+        // the page is drawn for the screen already (or is being drawn): its preview is made from that picture — a heavy
+        // page is not drawn a second time
+        const pre = f.sig + '|' + p + '|';
+        let L = null; for (const x of layers.values()) if (x.k === 'pdf' && !x.dead && x.key.indexOf(pre) === 0) { L = x; break; }
+        if (L && !L.el) { try { await L.p; } catch (e) {} }
+        if (L && L.el && !L.dead && L.el.width > 1) {
+          [c.width, c.height] = fit(L.el.width, L.el.height, TW, TH);
+          g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+          g.drawImage(L.el, 0, 0, c.width, c.height);
+        } else await drawPdf(f, p, TW, TH, c);
+      }
       else if (f.k === 'img') {
         const url = URL.createObjectURL(await f.get());
         try { const im = new Image(); im.src = url; await im.decode(); [c.width, c.height] = fit(im.naturalWidth || TW, im.naturalHeight || TH, TW, TH); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); }
@@ -1017,7 +1212,7 @@
       pvT[id] = setTimeout(() => {
         const d = byId[id]; if (!d) return;          // the folder list may have been read again meanwhile
         const i = at(d);
-        keep(B + '/pv/' + id, { sn, st: T0, seq: ++seq, t: Date.now(), pn: ver[id] || 0, i, total: d.total, it: info(d, i), nx: info(d, i + 1), v: videoState(d, i), ack: ack[id] || '',
+        keep(B + '/pv/' + id, { sn, st: T0, seq: ++seq, t: Date.now(), pn: ver[id] || 0, i, total: d.total, bk: blk[id] ? 1 : undefined, it: info(d, i), nx: info(d, i + 1), v: videoState(d, i), ack: ack[id] || '',
           fp: d.files.map((f) => placeIn(d, f)),        // where each file was left: a file from the list continues there
           au: spaState(id) });                          // a sound file of this folder that plays now
         pics(d, 300);
@@ -1038,20 +1233,22 @@
       picT[id] = setTimeout(async () => {
         const d = byId[id]; if (!d || !d.total) return;
         const i = at(d);
-        const cur = await thumb(d, i), nxt = await thumb(d, i + 1);
+        const pc = thumb(d, i), pn = thumb(d, i + 1);
+        thumb(d, i + 2); if (i > 0) thumb(d, i - 1);     // made after these two, ready for the next steps
+        const cur = await pc, nxt = await pn;
         if (byId[id] !== d || at(d) !== i) return;     // moved again meanwhile: that move asks for its own pictures
-        wantPic(id + '/n', { total: d.total, i: i + 1, img: i + 1 < d.total ? nxt : '' }, isOn(d));
-        wantPic(id + '/c', { total: d.total, i, img: cur }, isOn(d));     // (the current one goes first)
-        thumb(d, i + 2); if (i > 0) thumb(d, i - 1);
+        // (null: that preview could not be made now — nothing is sent, and the remote asks again)
+        if (nxt !== null) wantPic(id + '/n', { total: d.total, i: i + 1, img: i + 1 < d.total ? nxt : '' }, isOn(d));
+        if (cur !== null) wantPic(id + '/c', { total: d.total, i, img: cur }, isOn(d));     // (the current one goes first)
         // the slide before and the one after the next: only once the speaker has stayed on this slide a moment, and after
         // c and n — on a slow connection they never hold back the two pictures that matter
         clearTimeout(sideT[id]);
         sideT[id] = setTimeout(async () => {
           if (byId[id] !== d || at(d) !== i || Date.now() < picSlowTill) return;   // a slow connection now: c and n only
-          const prv = await thumb(d, i - 1), ahd = await thumb(d, i + 2);
+          const pp = thumb(d, i - 1), pa = thumb(d, i + 2), prv = await pp, ahd = await pa;
           if (byId[id] !== d || at(d) !== i) return;
-          if (i > 0) wantPic(id + '/p', { total: d.total, i: i - 1, img: prv }, false);
-          if (i + 2 < d.total) wantPic(id + '/a', { total: d.total, i: i + 2, img: ahd }, false);
+          if (i > 0 && prv !== null) wantPic(id + '/p', { total: d.total, i: i - 1, img: prv }, false);
+          if (i + 2 < d.total && ahd !== null) wantPic(id + '/a', { total: d.total, i: i + 2, img: ahd }, false);
           thumb(d, i + 3); if (i > 1) thumb(d, i - 2);
         }, 1200);
       }, wait);
@@ -1120,7 +1317,7 @@
         else {
           L.url = URL.createObjectURL(await f.get());
           const v = document.createElement('video'); v.src = L.url; v.preload = 'auto'; v.playsInline = true;
-          await once(v, 'loadeddata', 10000);
+          await once(v, 'loadeddata', 30000);
           ['play', 'pause', 'ended', 'volumechange'].forEach((ev) => v.addEventListener(ev, () => {
             if (ev === 'volumechange' && L.fading) return;      // the fade at the end changes the volume 25 times a second: nothing to tell
             const dd = byId[cfg.deck]; if (dd && shown === L) pubPv(dd); bgApply(); spaCheck();
@@ -1150,16 +1347,27 @@
       L.dead = true;
       if (layers.get(L.key) === L) layers.delete(L.key);
       L.want = false;
-      if (L.el) { if (L.k === 'vid') { L.el.pause(); L.el.removeAttribute('src'); L.el.load(); } L.el.remove(); }
+      if (L.el) { if (L.k === 'vid') { L.el.pause(); L.el.removeAttribute('src'); L.el.load(); } L.el.remove(); if (L.k === 'pdf') { L.el.width = 0; L.el.height = 0; } }   // a big page's memory goes at once
       if (L.url) URL.revokeObjectURL(L.url);
     }
+    const ioTry = {};
     async function paint() {
       const d = byId[cfg.deck];
       if (cfg.scene !== 'slides' || !d || !d.total) return;
       const i = Math.min(pos[d.id] || 0, d.total - 1), t = ++tok;
+      if (blk[d.id]) {                                 // after the end of a part: black (the slides around stay ready)
+        if (shown && shown.el) { shown.el.classList.remove('on'); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
+        shown = null; errBox.classList.remove('on'); errBox.textContent = '';
+        prepare(d, i);                                 // ← brings it back at once
+        return;
+      }
       const L = prepare(d, i);
-      let ok = true; try { await L.p; } catch (e) { ok = false; }
+      let ok = true, io = false; try { await L.p; } catch (e) { ok = false; io = !!(e && e.io); }
       if (t !== tok) return;
+      // the file could not be read just now (a new version is being copied over it): what is on stays, and the slide is
+      // tried again in a moment — after the folder has been looked at (the new file is opened then)
+      if (!ok && io && (ioTry[L.key] = (ioTry[L.key] || 0) + 1) <= 4) { lookAgain(300); setTimeout(() => { if (t === tok) paint(); }, 2500); return; }
+      if (ok) delete ioTry[L.key];
       if (shown && shown !== L && shown.el) { shown.el.classList.remove('on'); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
       errBox.classList.toggle('on', !ok);
       errBox.textContent = ok ? '' : 'This slide cannot be shown: ' + d.files[d.items[i][0]].name;
@@ -1349,6 +1557,7 @@
         if (now !== before) {
           // the slides left the screen (or another folder came): a video stops, and starts from the beginning when it is shown again
           if (shown) { shown.left = true; if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
+          if (now && blk[now]) { delete blk[now]; ver[now] = (ver[now] || 0) + 1; }   // put on the screen again: its slide, not the black
           if (now) { const d = byId[now]; if (d) { paint(); setTimeout(() => pubPv(d), 200); } }
           if (before && byId[before]) pubPv(byId[before]);
         }
@@ -1356,7 +1565,7 @@
       },
       has: (id) => !!(byId[id] && byId[id].total),
       // keys and the clicker on this computer
-      step(n) { const d = byId[cfg.deck]; if (cfg.scene !== 'slides' || !d) return false; setPos(d, (pos[d.id] || 0) + n); pubPv(d); return true; },
+      step(n) { const d = byId[cfg.deck]; if (cfg.scene !== 'slides' || !d) return false; stepIn(d, n); pubPv(d); return true; },
       showing: () => cfg.scene === 'slides' && !!byId[cfg.deck],   // slides are on this screen now: the keys change them
       status: () => ({ need, folder: rootName, n: decks.length, scanning: reading, looked: lookedN, lookedLast, pdfs: docs.size, err, sound: !soundBlocked, kind: root ? root.kind : '',
         vid: !!(shown && shown.k === 'vid' && cfg.scene === 'slides' && shown.el && !shown.el.paused && !shown.el.ended),   // a video is playing on this screen
@@ -1364,7 +1573,7 @@
         qz: quiz.filter((q) => q.a).length,          // pictures of the quiz (folder "Quiz") with an answer in the name
         ho: decks.some((d) => d.ho) ? (decks.find((d) => d.ho).files.filter((f) => f.c).length) : -1,   // the host's own folder "Host": files in it, -1 = no folder
         snd: { on: !!sroot, folder: sname, slots: slots.length, bg: bgList.length, err: serr,
-          playing: cur ? cur.i : -1, bgOn, bgCur: bgList[bgIdx] ? bgList[bgIdx].name : '', vj, vb, bgVol: bgEl ? bgEl.volume : 0,
+          playing: cur ? cur.i : -1, bgOn, bgCur: bgList[bgIdx] ? bgList[bgIdx].name : '', vj, vb,
           bgPlay: !!(bgEl && !bgEl.paused), bgVol: bgEl ? +bgEl.volume.toFixed(3) : -1, bgLvl: +bgLevel().toFixed(3), trPlay: !!(cur && cur.a && !cur.a.paused), hushed, vx, vidVol: shown && shown.k === 'vid' && shown.el ? shown.el.volume : -1, vidOp: shown && shown.k === 'vid' && shown.el ? +(shown.el.style.opacity || 1) : -1, vidLoop: !!(shown && shown.k === 'vid' && shown.el && shown.el.loop), fx: Object.keys(Object.assign({}, fxFiles, gameFx)) },
         gamePic: gamePic ? gamePic.name : '' }),
       gamePicUrl: () => (gamePic && gamePic.url) || '',
@@ -1378,7 +1587,9 @@
       // the folders, for the list in this computer's Settings (showing one works without the internet)
       list: () => decks.map((d) => ({ id: d.id, name: d.name, total: d.total, sp: !!d.sp, ho: !!d.ho })),
       _decks: () => decks,
-      _shown: () => (shown && cfg.scene === 'slides' ? shown.key : '')   // tests: the slide drawn on the screen now
+      _shown: () => (shown && cfg.scene === 'slides' ? shown.key : ''),  // tests: the slide drawn on the screen now
+      _blk: (id) => !!blk[id],                         // tests: black after the end of a file
+      _q: () => ({ jobs: tjobs.length, run: trun, docs: docs.size })      // tests: the previews waiting to be made
     };
   };
 })();
