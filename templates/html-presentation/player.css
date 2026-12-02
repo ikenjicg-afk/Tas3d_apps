@@ -1,0 +1,10 @@
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:white;font-family:Arial,sans-serif}
+#stage{position:absolute;width:min(100vw,177.777778vh);height:min(56.25vw,100vh);left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+.media{position:absolute;overflow:hidden}
+.media video{position:absolute;max-width:none}
+nav{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#171717d9;padding:7px 12px;border-radius:8px;opacity:0;transition:opacity .15s}
+body.controls nav,nav:hover,nav:focus-within{opacity:1}
+button{font:inherit;color:inherit;border:0;background:transparent;padding:8px;cursor:pointer}
+button:disabled{opacity:.3}
+.embedded nav{display:none}

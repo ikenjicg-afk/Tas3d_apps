@@ -574,15 +574,25 @@
       files.sort((a, b) => nat(a.path, b.path));
       const nm = (folder || '').normalize('NFC');      // one form of letters (Mac gives decomposed ones, e.g. й)
       const d = { id: await shortId(folder || rootName), name: nm ? (nm.replace(/^\d+[\s._\-–—]*/, '') || nm) : rootName.normalize('NFC'), files: [], items: [], total: 0 };
-      for (const f of files) {
-        const m = await inspect(f);
-        const e = { name: f.path.normalize('NFC'), k: m.k, c: m.c, dur: m.dur, q: m.q, w: m.w, sig: f.sig, get: f.get, from: d.items.length };
+      // an HTML presentation (a folder with index.html, tas3d.json and its own files, html-deck.js) is one file: its
+      // slides are the ones of tas3d.json, and the files inside it are not shown one by one
+      for (const f of htmlVisible(files)) {
+        let html = null, m;
+        if (window.TasHTMLDeck && /(^|\/)index\.html$/i.test(f.path)) {
+          try { html = await TasHTMLDeck.inspect(f, files); m = { k: 'html', c: html.manifest.slides.length }; }
+          catch (error) { m = { k: 'bad', c: 0, w: error.message }; }
+        } else m = await inspect(f);
+        const e = { name: f.path.normalize('NFC'), k: m.k, c: m.c, dur: m.dur, q: m.q, w: m.w, sig: f.sig, get: f.get, html, from: d.items.length };
+        if (html) e.sig = html.signature;                // any file of the presentation changed: a new signature
         for (let p = 0; p < e.c; p++) d.items.push([d.files.length, p]);
         d.files.push(e);
       }
       d.total = d.items.length;
       return d;
     }
+    const htmlVisible = (files) => (window.TasHTMLDeck ? TasHTMLDeck.visible(files) : files);
+    // the files to look into: not the files inside an HTML presentation, nor its index.html (html-deck.js reads that one)
+    const toInspect = (files) => htmlVisible(files).filter((f) => !(window.TasHTMLDeck && /(^|\/)index\.html$/i.test(f.path)));
     // the inner folders by name (a number in front is fine: "00 Screen"); Cyrillic names too
     const bare = (n) => String(n || '').normalize('NFC').replace(/^\d+[\s._\-–—]*/, '');
     const SNDNAME = /^(sounds?|audio|звуки?)(?![a-zа-яё0-9])/i, MUSNAME = /^(music|музыка)(?![a-zа-яё0-9])/i, SCRNAME = /^(screens?|splash|заставк[аи]|скрин)(?![a-zа-яё0-9])/i, HOSTNAME = /^(host|хост|ведущий)(?![a-zа-яё0-9])/i, QUIZNAME = /^(quiz|квиз|викторина)(?![a-zа-яё0-9])/i;
@@ -650,7 +660,7 @@
         const sig = JSON.stringify([top.name, top.dirs.map((x) => [x.name, x.files.map((f) => f.sig)]), top.files.map((f) => f.sig)]);
         if (sig !== sigAll) {
           chg = true;
-          await inspectAll(top.dirs.reduce((a, x) => a.concat(x.files), []).concat(top.files));
+          await inspectAll(top.dirs.reduce((a, x) => a.concat(toInspect(x.files)), []).concat(toInspect(top.files)));
           const list = [];
           for (const x of top.dirs) {
             const d = await buildDeck(x.name, x.files);
@@ -660,6 +670,16 @@
           }
           if (top.files.some((f) => !SKIP.test(f.path))) list.push(await buildDeck('', top.files));   // files right in the chosen folder
           const old = byId;
+          if (window.TasHTMLDeck) {                    // an HTML presentation that did not change keeps what was read of it
+            const previous = new Map(decks.flatMap((d) => d.files.filter((f) => f.html).map((f) => [f.sig, f])));
+            const retained = new Set();
+            list.forEach((d) => d.files.forEach((f) => { if (f.html && previous.has(f.sig)) { f.html = previous.get(f.sig).html; retained.add(f.sig); } }));
+            previous.forEach((f, sig) => {
+              if (retained.has(sig)) return;
+              [...layers.values()].forEach((L) => { if (L.k === 'html' && L.key.startsWith(sig + '|')) { if (shown === L) shown = null; dropL(L); } });
+              TasHTMLDeck.release(f.html);
+            });
+          }
           decks = list; byId = {}; list.forEach((d) => { byId[d.id] = d; });
           sigAll = sig;
           pubDk();
@@ -848,7 +868,11 @@
     // Stop, or the talk ends (the host's Stop, or Start of another speaker); while a video with sound plays, it waits.
     // One at a time; the host's music waits while it plays. "loop" in the name: round and round, as with videos.
     let spa = null, spaN = 0;
-    function spaKey(dk) { return dk && dk.total ? keyOf(dk, at(dk)) + (blk[dk.id] ? '|black' : '') : ''; }
+    function spaKey(dk) {                              // the slide on now (an HTML presentation is one layer: its slide is added)
+      if (!dk || !dk.total) return '';
+      const i = at(dk), f = dk.files[dk.items[i][0]];
+      return keyOf(dk, i) + (f.k === 'html' ? '|' + dk.items[i][1] : '') + (blk[dk.id] ? '|black' : '');
+    }
     function spaDrop(fade) {
       const me = spa; spa = null; spaN++;
       if (!me) return;
@@ -1161,6 +1185,7 @@
     function trim(m, n) { while (m.size > n) m.delete(m.keys().next().value); }
     function fit(w, h, W, H) { const s = Math.min(W / w, H / h, 1); return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]; }
     async function makeThumb(f, p) {
+      if (f.k === 'html') return makeThumb({ k: 'img', get: f.html.find(f.html.manifest.slides[p].image).get }, 0);
       const c = document.createElement('canvas'), g = c.getContext('2d');
       if (f.k === 'pdf') {
         // the page is drawn for the screen already (or is being drawn): its preview is made from that picture — a heavy
@@ -1302,17 +1327,60 @@
     measure();
     const layers = new Map();                          // ready slides: current, previous, next
     let shown = null, tok = 0;
+    // ---- an HTML presentation (html-deck.js): one sandboxed frame for the whole presentation; the screen tells it which
+    // slide to show and whether it is on (its videos play only then), and it tells the screen what its videos do
+    function htmlActive(L, active) {
+      if (!L || L.dead || L.k !== 'html' || !L.el || !L.el.isConnected) return;
+      if (active) {
+        const d = byId[cfg.deck];
+        if (cfg.scene !== 'slides' || !d || !d.total || blk[d.id] || L.key !== keyOf(d, at(d)) || L.htmlPage !== d.items[at(d)][1]) return;
+      }
+      if (L.htmlActive === active && L.htmlMuted === soundBlocked) return;
+      L.htmlActive = active; L.htmlMuted = soundBlocked;
+      L.el.contentWindow.postMessage({ type: 'tas3d:active', active, muted: soundBlocked }, '*');
+    }
+    // a video of the HTML slide on now is playing (or still getting its first picture ready): the screen does not take a
+    // new version of the site meanwhile (status().vid)
+    function htmlBusy() {
+      const d = byId[cfg.deck];
+      if (cfg.scene !== 'slides' || !d || !d.total || blk[d.id]) return false;
+      const i = at(d), [fi, page] = d.items[i], f = d.files[fi];
+      if (f.k !== 'html' || !(f.html.manifest.slides[page].media || []).length) return false;
+      if (!shown || shown.dead || shown.key !== keyOf(d, i) || shown.htmlPage !== page || !shown.htmlMedia) return true;
+      return shown.htmlMedia.present && (shown.htmlMedia.playing || !shown.htmlMedia.ended);
+    }
+    let htmlKeyAt = 0;
+    window.addEventListener('message', (e) => {
+      if (!shown || shown.dead || shown.k !== 'html' || !shown.el || e.source !== shown.el.contentWindow || cfg.scene !== 'slides') return;
+      const d = byId[cfg.deck], m = e.data; if (!d || !m) return;
+      const i = at(d), f = fileAt(d, i);
+      if (!f || f.k !== 'html' || shown.key !== keyOf(d, i) || shown.htmlPage !== d.items[i][1]) return;
+      if (m.type === 'tas3d:state') {
+        if (m.index !== shown.htmlPage || m.count !== f.c || !m.media || !['present', 'playing', 'ended', 'muted'].every((k) => typeof m.media[k] === 'boolean')) return;
+        const next = { present: m.media.present, playing: m.media.playing, ended: m.media.ended, muted: m.media.muted }, prev = shown.htmlMedia;
+        shown.htmlMedia = next;
+        if (!prev || Object.keys(next).some((k) => next[k] !== prev[k])) { changed(); pubPv(d); }
+      }
+      else if (m.type === 'tas3d:soundblocked') { soundBlocked = true; changed(); pubSa(); }
+      // a key (the clicker) pressed while the frame has the focus: the same as on the screen page — one step inside the
+      // file, black after its last slide (2.12), a press sent twice at once is one
+      else if (m.type === 'tas3d:key' && (m.delta === 1 || m.delta === -1)) { const now = Date.now(); if (now - htmlKeyAt < 120) return; htmlKeyAt = now; stepIn(d, m.delta); pubPv(d); }
+      else if (m.type === 'tas3d:go' && Number.isInteger(m.index)) { if (m.index >= 0 && m.index < f.c) { setPos(d, f.from + m.index); pubPv(d); } }
+      else if (m.type === 'tas3d:fullscreen') { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.catch) r.catch(() => {}); }
+    });
     const errBox = document.createElement('div'); errBox.className = 'sl err'; view.appendChild(errBox);
     // only a PDF page is drawn for the window size; a picture or a video just stretches with the window, so full screen (F)
     // keeps the same video playing instead of loading it again from the start
-    function keyOf(d, i) { const [fi, p] = d.items[i], f = d.files[fi]; return f.sig + '|' + p + (f.k === 'pdf' ? '|' + W + 'x' + H : ''); }
+    // (an HTML presentation is one layer for all its slides: the frame changes the slide itself, its videos are not made again)
+    function keyOf(d, i) { const [fi, p] = d.items[i], f = d.files[fi]; return f.sig + '|' + (f.k === 'html' ? 'html' : p) + (f.k === 'pdf' ? '|' + W + 'x' + H : ''); }
     function prepare(d, i) {
       const key = keyOf(d, i);
       let L = layers.get(key); if (L) return L;
       const [fi, p] = d.items[i], f = d.files[fi];
       L = { key, k: f.k, el: null, url: '' };
       L.p = (async () => {
-        if (f.k === 'pdf') { const c = document.createElement('canvas'); await drawPdf(f, p, W, H, c); L.el = c; }
+        if (f.k === 'html') { const frame = await TasHTMLDeck.frame(f, p); L.el = frame.iframe; L.ready = frame.ready; }
+        else if (f.k === 'pdf') { const c = document.createElement('canvas'); await drawPdf(f, p, W, H, c); L.el = c; }
         else if (f.k === 'img') { L.url = URL.createObjectURL(await f.get()); const im = new Image(); im.src = L.url; await im.decode(); L.el = im; }
         else {
           L.url = URL.createObjectURL(await f.get());
@@ -1337,6 +1405,7 @@
         L.el.className = 'sl';
         if (L.dead) { dropL(L); throw new Error('not needed any more'); }
         view.appendChild(L.el);
+        if (L.ready) await L.ready;                      // an HTML presentation: its frame has its files and its player
         return L;
       })();
       L.p.catch(() => dropL(L));
@@ -1356,25 +1425,35 @@
       if (cfg.scene !== 'slides' || !d || !d.total) return;
       const i = Math.min(pos[d.id] || 0, d.total - 1), t = ++tok;
       if (blk[d.id]) {                                 // after the end of a part: black (the slides around stay ready)
-        if (shown && shown.el) { shown.el.classList.remove('on'); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
+        if (shown && shown.el) { shown.el.classList.remove('on'); htmlActive(shown, false); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
         shown = null; errBox.classList.remove('on'); errBox.textContent = '';
         prepare(d, i);                                 // ← brings it back at once
         return;
       }
       const L = prepare(d, i);
       let ok = true, io = false; try { await L.p; } catch (e) { ok = false; io = !!(e && e.io); }
-      if (t !== tok) return;
+      // (an HTML presentation takes a moment to get ready: by then the screen may show something else)
+      if (t !== tok || cfg.scene !== 'slides' || cfg.deck !== d.id || byId[d.id] !== d || at(d) !== i) return;
+      if (L.dead) ok = false;
       // the file could not be read just now (a new version is being copied over it): what is on stays, and the slide is
       // tried again in a moment — after the folder has been looked at (the new file is opened then)
       if (!ok && io && (ioTry[L.key] = (ioTry[L.key] || 0) + 1) <= 4) { lookAgain(300); setTimeout(() => { if (t === tok) paint(); }, 2500); return; }
       if (ok) delete ioTry[L.key];
-      if (shown && shown !== L && shown.el) { shown.el.classList.remove('on'); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
+      if (shown && shown !== L && shown.el) { shown.el.classList.remove('on'); htmlActive(shown, false); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
       errBox.classList.toggle('on', !ok);
       errBox.textContent = ok ? '' : 'This slide cannot be shown: ' + d.files[d.items[i][0]].name;
       const fresh = shown !== L || !!L.left;            // new on the screen, or back on it after something else was shown
       L.left = false;
       if (ok) {
         L.el.classList.add('on'); shown = L;
+        if (L.k === 'html') {                          // its slide, on (its videos play), with or without sound
+          const page = d.items[i][1], pageChanged = L.htmlPage !== page;
+          if (pageChanged || fresh) L.htmlMedia = null;
+          if (pageChanged || fresh || !L.htmlActive || L.htmlMuted !== soundBlocked) {
+            L.htmlPage = page; L.htmlActive = true; L.htmlMuted = soundBlocked;
+            L.el.contentWindow.postMessage({ type: 'tas3d:show', index: page, active: true, muted: soundBlocked }, '*');
+          }
+        }
         if (L.k === 'vid') { L.quiet = false; L.el.loop = !!L.lp; }   // "loop" in the name: in a loop; every other video once (with its sound)
         if (L.k === 'vid') L.sp = !!d.sp;                 // "Screen": the volume of the Screen tab
         if (fresh && L.k === 'vid') { L.want = true; L.el.currentTime = 0; playV(L.el, L.quiet); }
@@ -1449,6 +1528,7 @@
       if (ua && !ua.hasBeenActive) return;             // a key that does not count for the browser (Esc, Shift …)
       const was = soundBlocked, L = shown;
       soundBlocked = false;
+      if (cfg.scene === 'slides') htmlActive(L, true);
       if (L && L.k === 'vid' && !L.quiet && L.el && cfg.scene === 'slides') {
         if (L.el.muted) L.el.muted = false;
         if (L.want && L.el.paused && !L.el.ended) playV(L.el, false);
@@ -1539,6 +1619,7 @@
       setCfg(c) {
         roundCheck();                                  // the host's Reset: every speaker from the first slide
         const before = cfg.scene === 'slides' ? cfg.deck : '';
+        if (cfg.scene !== c.scene || cfg.deck !== (c.deck || '')) ++tok;   // a slide still getting ready is not put on the screen after it changed
         cfg = { scene: c.scene, deck: c.deck || '', live: c.live || '' };
         // the host pressed Start for a speaker (a change that came from the servers: at > 0, not the defaults this page
         // starts with): that speaker's places in the other files are forgotten; the slide the folder is on stays, and its
@@ -1556,7 +1637,7 @@
         view.hidden = !now || !byId[now] || !byId[now].total;
         if (now !== before) {
           // the slides left the screen (or another folder came): a video stops, and starts from the beginning when it is shown again
-          if (shown) { shown.left = true; if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
+          if (shown) { shown.left = true; htmlActive(shown, false); if (shown.k === 'vid') { shown.want = false; shown.el.pause(); } }
           if (now && blk[now]) { delete blk[now]; ver[now] = (ver[now] || 0) + 1; }   // put on the screen again: its slide, not the black
           if (now) { const d = byId[now]; if (d) { paint(); setTimeout(() => pubPv(d), 200); } }
           if (before && byId[before]) pubPv(byId[before]);
@@ -1568,7 +1649,7 @@
       step(n) { const d = byId[cfg.deck]; if (cfg.scene !== 'slides' || !d) return false; stepIn(d, n); pubPv(d); return true; },
       showing: () => cfg.scene === 'slides' && !!byId[cfg.deck],   // slides are on this screen now: the keys change them
       status: () => ({ need, folder: rootName, n: decks.length, scanning: reading, looked: lookedN, lookedLast, pdfs: docs.size, err, sound: !soundBlocked, kind: root ? root.kind : '',
-        vid: !!(shown && shown.k === 'vid' && cfg.scene === 'slides' && shown.el && !shown.el.paused && !shown.el.ended),   // a video is playing on this screen
+        vid: htmlBusy() || !!(shown && shown.k === 'vid' && cfg.scene === 'slides' && shown.el && !shown.el.paused && !shown.el.ended),   // a video is playing on this screen (an HTML slide's too, also while its first picture is getting ready)
         sp: (decks.find((d) => d.sp) || { files: [] }).files.filter((f) => f.c).length,   // files for a pause (folder "Screen")
         qz: quiz.filter((q) => q.a).length,          // pictures of the quiz (folder "Quiz") with an answer in the name
         ho: decks.some((d) => d.ho) ? (decks.find((d) => d.ho).files.filter((f) => f.c).length) : -1,   // the host's own folder "Host": files in it, -1 = no folder
@@ -1587,7 +1668,7 @@
       // the folders, for the list in this computer's Settings (showing one works without the internet)
       list: () => decks.map((d) => ({ id: d.id, name: d.name, total: d.total, sp: !!d.sp, ho: !!d.ho })),
       _decks: () => decks,
-      _shown: () => (shown && cfg.scene === 'slides' ? shown.key : ''),  // tests: the slide drawn on the screen now
+      _shown: () => (shown && cfg.scene === 'slides' ? (shown.k === 'html' ? shown.key.replace(/html$/, String(shown.htmlPage)) : shown.key) : ''),  // tests: the slide drawn on the screen now
       _blk: (id) => !!blk[id],                         // tests: black after the end of a file
       _q: () => ({ jobs: tjobs.length, run: trun, docs: docs.size })      // tests: the previews waiting to be made
     };

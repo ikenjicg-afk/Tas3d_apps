@@ -476,10 +476,10 @@
   function late(ms) { return GLOW > 0 && ms >= GLOW; }
   function clock(ms) { var s = Math.floor((+ms || 0) / 1000); return ('0' + Math.floor(s / 60)).slice(-2 - (s >= 6000 ? 1 : 0)) + ':' + ('0' + s % 60).slice(-2); }   // 00:00 … 99:59, 100:00
   var WATCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.8M9.6 2.6h4.8M12 2.6v3.9M18.3 7.7l1.4-1.4"/></svg>';
-  function count(f) { return f.k === 'pdf' ? f.c + (f.c === 1 ? ' slide' : ' slides') : f.k === 'vid' ? 'video' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : f.k === 'img' ? 'picture' : f.k === 'aud' ? 'sound' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : ''; }
+  function count(f) { return (f.k === 'pdf' || f.k === 'html') ? f.c + (f.c === 1 ? ' slide' : ' slides') : f.k === 'vid' ? 'video' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : f.k === 'img' ? 'picture' : f.k === 'aud' ? 'sound' + (f.dur ? ' ' + mmss(f.dur) : '') + (f.lp ? ' · loop' : '') : ''; }
   function what(it) {                                   // "file.pdf · page 3 of 12"
     if (!it) return '';
-    return it.n + (it.k === 'pdf' && it.c > 1 ? ' · page ' + (it.p + 1) + ' of ' + it.c : it.k === 'vid' ? ' · video' : '');
+    return it.n + ((it.k === 'pdf' || it.k === 'html') && it.c > 1 ? ' · page ' + (it.p + 1) + ' of ' + it.c : it.k === 'vid' ? ' · video' : '');
   }
   // the part of a folder that slide i is in: a PDF, a video, or pictures one after another — the same as the screen's
   // (slides.js partOf). → on its last slide makes the screen black, ← on its first slide stays (2.12)
@@ -846,7 +846,7 @@
       // ---- files
       // where each other presentation was left (from the screen): it opens there again
       var cf = it ? it.f : -1;
-      var fh = (d ? d.files : []).map(function (f, k) { return fits && k !== cf && f.k === 'pdf' && f.c > 1 ? placeOf(d, p, k) : 0; });
+      var fh = (d ? d.files : []).map(function (f, k) { return fits && k !== cf && (f.k === 'pdf' || f.k === 'html') && f.c > 1 ? placeOf(d, p, k) : 0; });
       var fsig = JSON.stringify([d && d.files, it && it.f, fh, au ? [au.f, au.m] : 0]);
       if (fsig !== shownFiles) {
         shownFiles = fsig; R.files.innerHTML = '';
