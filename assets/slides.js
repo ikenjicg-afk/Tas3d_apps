@@ -673,14 +673,29 @@
       try { a.preload = 'metadata'; a.src = url; await once(a, 'loadedmetadata', 8000); return isFinite(a.duration) ? Math.round(a.duration) : 0; }
       finally { a.removeAttribute('src'); URL.revokeObjectURL(url); }
     }
-    // No fades and no mixing: a sound starts and stops at once, and two never play together.
-    //  - a new track stops the track before it;
-    //  - while a track plays (or is being opened) the music waits, and goes on from the same place when the track is over;
-    //  - while a video with sound plays on the screen the music waits too (a video without a sound track — a countdown —
-    //    does not stop it);
-    //  - another piece of music stops the one before it.
-    // (Fades were also what went wrong when the window was behind another program: the browser stops drawing there,
-    // the fade never finished, and the old sound kept playing under the new one.)
+    // (2.12, the organizer: "the music must go on in the background until I stop it, and Pause / Stop must fade it out,
+    // not cut it"; the music stopped when a coffee-break video from "Screen" came on.)
+    //  - the music goes on until the host pauses it: a video from "Screen" (a coffee break, a pause) does not stop it —
+    //    while the music is on, those videos play without their sound;
+    //  - a short track ("Sound": a speaker coming out, a transition) plays over the music: the music gets quieter under it
+    //    and comes back after it;
+    //  - a speaker's video with sound, a speaker's sound file and the game's prank: the music fades out and waits, and fades
+    //    in from the same place afterwards;
+    //  - Pause fades the music out (1.5 s), Play fades it in (1.2 s); another piece fades the one before out while it starts;
+    //    Stop of a track fades the track out (0.5 s).
+    // Every fade goes by the clock (fadeTo): each step sets the volume for the time that has passed, and a timer at its end
+    // puts the last value whatever happened meanwhile — so a fade always ends, also in a window behind another program
+    // (there the browser runs timers about once a second: the fade ends in steps, never halfway; the old sound never stays
+    // under the new one — what went wrong with the earlier fades, which waited for the window to draw).
+    function fadeTo(a, to, ms, done) {
+      if (!a) return;
+      clearInterval(a._fi); clearTimeout(a._ft);
+      const from = a.volume, t0 = Date.now();
+      const fin = () => { clearInterval(a._fi); clearTimeout(a._ft); a._fi = a._ft = 0; try { a.volume = to; } catch (e) {} if (done) done(); };
+      if (!(ms > 0) || Math.abs(from - to) < 0.002) return fin();
+      a._fi = setInterval(() => { const k = (Date.now() - t0) / ms; if (k >= 1) return fin(); try { a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); } catch (e) {} }, 40);
+      a._ft = setTimeout(fin, ms + 60);
+    }
     function playAudio(a, fail) {
       const p = a.play();
       if (p && p.catch) p.catch((e) => {
@@ -692,23 +707,41 @@
     const bgLevel = () => gain(vb);
     // a video that sounds right now: on the screen, playing, not muted, and with a sound track in the file
     const hasAudio = (v) => !!(v.mozHasAudio || v.webkitAudioDecodedByteCount > 0 || (v.audioTracks && v.audioTracks.length));
-    function vidSound() {
+    function vidSound() {                              // (a video from "Screen" never: it is silent while the music is on)
       const L = shown;
-      if (!L || L.k !== 'vid' || !L.el || cfg.scene !== 'slides') return false;
+      if (!L || L.k !== 'vid' || !L.el || cfg.scene !== 'slides' || L.sp) return false;
       const v = L.el;
       return !v.paused && !v.ended && !v.muted && v.volume > 0 && hasAudio(v);   // turned down to zero: the music may play
     }
-    const bgMay = () => bgOn && !cur && !slotOpening && !vidSound() && !hushed && !(spa && !spa.wait);   // hushed: the game's prank "restarts the computer"
+    // the music plays when it is on and no speaker's sound, no speaker's video with sound and no prank is on; under a short
+    // track it is quieter (BG_DUCK of its volume)
+    const BG_IN = 1200, BG_OUT = 1500, BG_SWAP = 700, BG_DUCK = 0.3;
+    const bgMay = () => bgOn && !vidSound() && !hushed && !(spa && !spa.wait);   // hushed: the game's prank "restarts the computer"
+    const bgDuck = () => !!cur || slotOpening;
     let bgWait = false;
-    function bgApply() {                               // the music plays when it is on and nothing else sounds
-      const a = bgEl, w = bgOn && !bgMay();
+    function bgGo(a, to, ms, stop) {                   // the music to this volume; stop: paused once it is silent
+      if (a._to === to && !!a._stop === !!stop) return;   // already on its way there
+      a._to = to; a._stop = !!stop;
+      fadeTo(a, to, ms, () => { if (a._stop && a._to === to) { try { a.pause(); } catch (e) {} } });
+    }
+    function bgApply() {
+      const a = bgEl, may = bgMay(), w = bgOn && !may;
       if (w !== bgWait) { bgWait = w; pubAu(); }
       if (!a) return;
-      a.volume = bgLevel();
-      if (bgMay()) { if (a.paused && !a.ended) playAudio(a); }
-      else if (!a.paused) a.pause();
+      if (may) {
+        const lvl = bgLevel() * (bgDuck() ? BG_DUCK : 1);
+        if (a.paused && !a.ended) {                    // starts (or goes on) from silence: fades in
+          clearInterval(a._fi); clearTimeout(a._ft); a._to = -1; a._stop = false;
+          try { a.volume = 0; } catch (e) {}
+          playAudio(a); bgGo(a, lvl, BG_IN, false);
+        } else bgGo(a, lvl, lvl < a.volume ? 300 : 800, false);   // quieter under a track at once, back up gently; the slider
+      } else if (!a.paused) bgGo(a, 0, bgOn ? 400 : BG_OUT, true);   // Pause: a long fade; something else sounds: a short one
     }
-    function dropSlot() { const me = cur; cur = null; if (me) { try { me.a.pause(); } catch (e) {} URL.revokeObjectURL(me.url); } }
+    function dropSlot(fade) {                          // fade: Stop, or another track — the track fades out (0.5 s)
+      const me = cur; cur = null; if (!me) return;
+      const a = me.a, end = () => { try { if (a) a.pause(); } catch (e) {} URL.revokeObjectURL(me.url); };
+      if (fade && a && !a.paused) fadeTo(a, 0, 500, end); else end();
+    }
     function slotEl(me, from) {                        // the <audio> of a track (made again when the sound output is lost)
       const a = new Audio(me.url), x = slots[me.i];
       a.volume = gain(vj);
@@ -720,7 +753,7 @@
     async function playSlot(i) {
       const x = slots[i]; if (!x) return;
       const n = ++slotN;
-      dropSlot(); slotOpening = true; bgApply(); pubAu();
+      dropSlot(true); slotOpening = true; bgApply(); pubAu();
       let f = null; try { f = await x.get(); } catch (e) {}
       if (n !== slotN) return;                         // another track, or Stop, was pressed meanwhile: that one counts
       slotOpening = false;
@@ -729,7 +762,7 @@
       cur = me; slotEl(me, 0);
       bgApply(); pubAu();
     }
-    function stopSlot() { slotN++; slotOpening = false; dropSlot(); bgApply(); pubAu(); }
+    function stopSlot() { slotN++; slotOpening = false; dropSlot(true); bgApply(); pubAu(); }
     // ---------- a speaker's sound file (mp3, wav… in the speaker's folder). The remote plays it one of two ways:
     // 'slide' — with the slide on the screen now: it stops when that slide changes or the slides leave the screen;
     // 'bg' — in the background: it goes on through the slides (and through a poll or the black screen) until it ends,
@@ -785,9 +818,9 @@
       const k = spaFile(me); if (k < 0) return undefined;
       return { f: k, m: me.m, w: me.wait ? 1 : 0, pl: me.a && !me.a.paused ? 1 : 0, b: soundBlocked ? 1 : 0 };
     }
-    function bgEl2(url, from) {                         // the <audio> of the music
+    function bgEl2(url, from) {                         // the <audio> of the music (starts silent: bgApply fades it in)
       const a = new Audio(url);
-      a.volume = bgLevel();
+      a.volume = 0;
       a.addEventListener('ended', () => { if (bgEl === a) bgLoad(bgIdx + 1); });
       if (from) a.addEventListener('loadedmetadata', () => { try { a.currentTime = from; } catch (e) {} });
       bgEl = a; bgApply();
@@ -795,7 +828,10 @@
     async function bgLoad(i) {
       if (!bgList.length) return;
       const n = ++bgN;
-      if (bgEl) { const old = bgEl; bgEl = null; try { old.pause(); } catch (e) {} URL.revokeObjectURL(old.src); }
+      if (bgEl) {                                      // the piece before fades out while the new one starts
+        const old = bgEl; bgEl = null; old._to = -2; old._stop = true;
+        fadeTo(old, 0, old.paused ? 0 : BG_SWAP, () => { try { old.pause(); } catch (e) {} URL.revokeObjectURL(old.src); });
+      }
       bgIdx = ((i % bgList.length) + bgList.length) % bgList.length;
       pubAu();
       let f; try { f = await bgList[bgIdx].get(); } catch (e) { return; }
@@ -842,7 +878,7 @@
       else if (d.a === 'bg') bg(String(d.v || ''), d.i);
       else if (d.a === 'vol') {
         if (typeof d.j === 'number' && d.j >= 0 && d.j <= 1) { vj = d.j; if (cur) cur.a.volume = gain(vj); }
-        if (typeof d.b === 'number' && d.b >= 0 && d.b <= 1) { vb = d.b; if (bgEl) bgEl.volume = bgLevel(); }
+        if (typeof d.b === 'number' && d.b >= 0 && d.b <= 1) { vb = d.b; bgApply(); }
         volSave();
         pubAu();
       }
@@ -1157,7 +1193,13 @@
         const dur = v.duration, okd = isFinite(dur) && dur > 0, w = okd ? Math.min(FADE, dur / 2) : FADE;
         k = v.ended ? 0 : okd ? Math.max(0, Math.min(1, (dur - v.currentTime) / w)) : 1;
       }
-      const base = L.sp ? gain(vx) : 1;                 // "Screen": the volume of the Screen tab; a speaker's video: full
+      // "Screen": the volume of the Screen tab, and silent while the music is on (it goes down / comes back in 0.8 s);
+      // a speaker's video: full
+      const mt = L.sp && bgOn ? 0 : 1, now = Date.now();
+      if (L.mf === undefined) L.mf = mt;
+      else if (L.mf !== mt) { const st = Math.max(0.01, (now - (L.mt || now)) / 800); L.mf = L.mf < mt ? Math.min(mt, L.mf + st) : Math.max(mt, L.mf - st); }
+      L.mt = now;
+      const base = L.sp ? gain(vx) * L.mf : 1;
       if (L.fk === k && L.fb === base) return;
       L.fk = k; L.fb = base;
       v.style.opacity = k === 1 ? '' : String(Math.round(k * 1000) / 1000);
@@ -1323,7 +1365,7 @@
         ho: decks.some((d) => d.ho) ? (decks.find((d) => d.ho).files.filter((f) => f.c).length) : -1,   // the host's own folder "Host": files in it, -1 = no folder
         snd: { on: !!sroot, folder: sname, slots: slots.length, bg: bgList.length, err: serr,
           playing: cur ? cur.i : -1, bgOn, bgCur: bgList[bgIdx] ? bgList[bgIdx].name : '', vj, vb, bgVol: bgEl ? bgEl.volume : 0,
-          bgPlay: !!(bgEl && !bgEl.paused), hushed, vx, vidVol: shown && shown.k === 'vid' && shown.el ? shown.el.volume : -1, vidOp: shown && shown.k === 'vid' && shown.el ? +(shown.el.style.opacity || 1) : -1, vidLoop: !!(shown && shown.k === 'vid' && shown.el && shown.el.loop), fx: Object.keys(Object.assign({}, fxFiles, gameFx)) },
+          bgPlay: !!(bgEl && !bgEl.paused), bgVol: bgEl ? +bgEl.volume.toFixed(3) : -1, bgLvl: +bgLevel().toFixed(3), trPlay: !!(cur && cur.a && !cur.a.paused), hushed, vx, vidVol: shown && shown.k === 'vid' && shown.el ? shown.el.volume : -1, vidOp: shown && shown.k === 'vid' && shown.el ? +(shown.el.style.opacity || 1) : -1, vidLoop: !!(shown && shown.k === 'vid' && shown.el && shown.el.loop), fx: Object.keys(Object.assign({}, fxFiles, gameFx)) },
         gamePic: gamePic ? gamePic.name : '' }),
       gamePicUrl: () => (gamePic && gamePic.url) || '',
       // the quiz picture i as a URL the page can show (made once per file); its answer: 'r' render, 'p' photo

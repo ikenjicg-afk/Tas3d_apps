@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>window.TAS3D_BUILD = 'a7b3e2729e';</script>
+<script>window.TAS3D_BUILD = '8740bbbb4a';</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Host — TAS3D 2026</title>
 <meta name="robots" content="noindex, nofollow">
@@ -505,7 +505,7 @@ h2.sec{margin-top:30px;font-size:22px}
       <p class="hint bad" id="spSnd" style="margin-top:10px" hidden></p>
       <div id="spVol" hidden>
         <div class="vol"><span>Volume</span><input type="range" id="vX" min="0" max="100" step="1" value="100" aria-label="Volume of the videos from the folder Screen"><b id="vXv">100%</b></div>
-        <p class="hint" style="margin-top:6px">For the videos of this tab. A speaker’s video always plays at its full volume.</p>
+        <p class="hint" style="margin-top:6px">For the videos of this tab. While the music is on, they play without their sound: the music goes on under a coffee break. A speaker’s video always plays at its full volume.</p>
       </div>
       <div class="b" style="margin-top:14px"><button type="button" class="btn" id="spOff">Take off the screen</button></div>
       <ul class="spbad" id="spBad" hidden></ul>
@@ -565,7 +565,7 @@ h2.sec{margin-top:30px;font-size:22px}
 <script src="../assets/config.js?v=2cb90a4c"></script>
 <script src="../assets/mqtt.js?v=727ca8b8"></script>
 <script src="../assets/hub.js?v=25e934c1"></script>
-<script src="../assets/deck.js?v=8ddcf697"></script>
+<script src="../assets/deck.js?v=1083c7c2"></script>
 <script src="../assets/qr.js?v=72b0af53"></script>
 <script src="../assets/photos.js?v=f85bec72"></script>
 <script>
@@ -954,7 +954,7 @@ h2.sec{margin-top:30px;font-size:22px}
       var slots = ok ? au.slots : [], trk = subS === 'trk';
       // the two inner tabs: Sound = short tracks for a moment, Music = the background
       $('sndHint').textContent = trk ? 'Short tracks: a speaker coming out, a transition. The first 6 files of the folder “Sound”. While one plays, the music gets quieter.'
-        : 'Background music: before the start, a coffee break. The files of the folder “Music”; the next one starts by itself.';
+        : 'Background music: before the start, a coffee break. The files of the folder “Music”; the next one starts by itself. It plays until you pause it, also under the videos of the Screen tab; Pause fades it out.';
       if (!msg && ok && trk && !slots.length) msg = 'No folder “Sound” in the main folder, or no audio files in it.';
       if (!msg && ok && !trk && !(au.bg && au.bg.n)) msg = 'No folder “Music” in the main folder, or no audio files in it.';
       $('sndSt').textContent = msg; $('sndSt').hidden = !msg;

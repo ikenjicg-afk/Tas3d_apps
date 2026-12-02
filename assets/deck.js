@@ -237,6 +237,7 @@
             if (score > bestAt) { bestAt = score; best = x; }
           }
           if (best) { S.sa = best.d; S.saAt = best.at; }
+          if (waitSn.length) sendWaiting();
           changed();
         }
         else if (t.indexOf(B + '/pv/') === 0) {
@@ -287,12 +288,27 @@
       return sns;
     }
     var cid = rid(), cmdK = 0;                         // this remote and the order of its taps (a late tap is not done after a later one)
+    // A tap right after the page opened, before it has heard which screen is open (its "I am here" comes in a moment):
+    // the command waits for that (up to 10 s) and goes then — it used to go to no screen and be lost (2.12: the music's
+    // Play pressed at once on a panel just opened).
+    var waitSn = [];
     function cmd(op, deck, extra) {
       var n = rid();
       var body = { sn: targets(op), n: n, op: op, d: deck || '', from: opt.from || 'spk', c: cid, k: ++cmdK };
       for (var e in extra || {}) body[e] = extra[e];
-      sent[n] = body; send(body);
+      sent[n] = body;
+      if (!body.sn.length && op !== 'hello') { waitSn.push({ n: n, at: Date.now() }); if (links.up()) hello(); }
+      else send(body);
       return n;
+    }
+    function sendWaiting() {
+      var now = Date.now(), left = [];
+      waitSn.forEach(function (w) {
+        var b = sent[w.n]; if (!b || now - w.at > 10000) return;      // too late: a tap from long ago is not done now
+        b.sn = targets(b.op);
+        if (b.sn.length) send(b); else left.push(w);
+      });
+      waitSn = left;
     }
     function send(body) { return box.seal(B + '/sk', body).then(function (x) { return links.pub(B + '/sk', x, { qos: 1 }); }).catch(function () {}); }
     // the same command again (the screen does it only once): when the screen has not confirmed it in time
